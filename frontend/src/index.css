@@ -582,3 +582,33 @@ body:has(.home-redesign) [data-testid="bottom-nav"] a svg { color:currentColor!i
 .audit-table-page-scroll .data-table-scroll > table thead th {
   position: static !important;
 }
+
+ 
+/* GS operations journal: scroll the table body while keeping an opaque header visible. */
+.gs-operations-table-scroll [data-slot="table-container"] {
+  max-height: 22rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+.gs-operations-table-scroll [data-slot="table-container"] > table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background-color: #edf4ec !important;
+  opacity: 1;
+  box-shadow: 0 1px 0 #d5e3d4;
+}
+.dark .gs-operations-table-scroll [data-slot="table-container"] > table thead th {
+  background-color: #303c32 !important;
+  box-shadow: 0 1px 0 #465b49;
+}
+@media print {
+  .gs-operations-table-scroll [data-slot="table-container"] {
+    max-height: none;
+    overflow: visible;
+  }
+  .gs-operations-table-scroll [data-slot="table-container"] > table thead th {
+    position: static;
+  }
+}
