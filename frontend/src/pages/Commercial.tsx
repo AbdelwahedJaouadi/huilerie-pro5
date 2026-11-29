@@ -2622,11 +2622,21 @@ export default function Commercial({ embeddedStockView }: { embeddedStockView?: 
                   if (purchase.document_type === "BAH" && purchase.product_kind === "OLIVE") {
                     const linkedLot = (lots.data ?? []).find((lot) => lot.id === purchase.lot_id);
                     const lotId = String(purchase.lot_id ?? "");
-                    const linkedAssessments = (quality.data ?? []).filter((assessment) =>
-                      (assessment.olive_lot_id ?? assessment.source_lot_id ?? assessment.lot_id) === lotId
-                    );
+                    const linkedAssessments = (quality.data ?? []).filter((assessment) => {
+                      const assessmentLotIds = [
+                        assessment.olive_lot_id,
+                        assessment.source_olive_lot_id,
+                        assessment.source_lot_id,
+                        assessment.lot_id,
+                        ...(Array.isArray(assessment.source_olive_lot_ids) ? assessment.source_olive_lot_ids : []),
+                      ].filter(Boolean).map(String);
+                      return assessmentLotIds.includes(lotId);
+                    });
                     const labLabel = linkedAssessments.length
-                      ? [...new Set(linkedAssessments.map((assessment) => assessment.laboratory_name ?? assessment.lab_name ?? assessment.laboratory ?? assessment.status ?? "Analyse enregistrée").filter(Boolean))].join(", ")
+                      ? [...new Set(linkedAssessments.map((assessment) =>
+                          assessment.laboratory_name ?? assessment.lab_name ?? assessment.laboratory
+                          ?? (assessment.decision === "RELEASED" ? "Analyse validée" : assessment.status ?? "Analyse enregistrée")
+                        ).filter(Boolean))].join(", ")
                       : "Non analysé";
                     const relatedRuns = (productionRuns.data ?? []).filter((run) => {
                       const inputIds = [run.source_olive_lot_id, run.input_lot_id, run.source_lot_id, ...(run.input_lot_ids ?? []), ...(run.consumed_lot_ids ?? []), ...(run.inputs ?? []).map((input: AnyRecord) => input.olive_lot_id ?? input.lot_id)].filter(Boolean).map(String);
