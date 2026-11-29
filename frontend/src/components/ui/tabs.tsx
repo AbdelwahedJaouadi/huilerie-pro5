@@ -1,4 +1,6 @@
 import { Tabs as TabsPrimitive } from "@base-ui/react/tabs"
+import { useId } from "react"
+import { useLocation, useSearchParams } from "react-router-dom"
 import { cva, type VariantProps } from "class-variance-authority"
 
 import { cn } from "@/lib/utils"
@@ -8,6 +10,19 @@ function Tabs({
   orientation = "horizontal",
   ...props
 }: TabsPrimitive.Root.Props) {
+  const location = useLocation()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const reactId = useId().replace(/[^a-zA-Z0-9_-]/g, "")
+  const pageKey = location.pathname.replace(/[^a-zA-Z0-9_-]/g, "_")
+  const tabParam = `tab_${pageKey}_${reactId}`
+  // Keep the explicitly excluded operational pages unchanged.
+  const excludedPaths = ["/workforce", "/intake", "/loads", "/commercial"]
+  const shouldPersist = !excludedPaths.some(
+    (path) => location.pathname === path || location.pathname.startsWith(`${path}/`)
+  )
+  const savedValue = shouldPersist ? searchParams.get(tabParam) : null
+  const selectedValue = props.value !== undefined ? props.value : (savedValue ?? props.defaultValue)
+
   return (
     <TabsPrimitive.Root
       data-slot="tabs"
@@ -17,6 +32,17 @@ function Tabs({
         className
       )}
       {...props}
+      value={selectedValue}
+      onValueChange={(nextValue, eventDetails) => {
+        props.onValueChange?.(nextValue, eventDetails)
+        if (shouldPersist && props.value === undefined) {
+          setSearchParams((current) => {
+            const next = new URLSearchParams(current)
+            next.set(tabParam, String(nextValue))
+            return next
+          }, { replace: true })
+        }
+      }}
     />
   )
 }

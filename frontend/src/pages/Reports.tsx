@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { FileSpreadsheet, FileText, ShieldAlert, Wallet, Layers, Sprout, Droplet } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -20,13 +21,28 @@ export default function Reports() {
   const { t, lang } = useI18n();
   const ar = lang === "ar";
   const me = useMe();
-  const [activeReportTab, setActiveReportTab] = useState("normal");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeReportTab = searchParams.get("reportTab") === "commercial" ? "commercial" : "normal";
+  const setActiveReportTab = (value: string) => {
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      next.set("reportTab", value);
+      return next;
+    }, { replace: true });
+  };
   const [commercialExportActions, setCommercialExportActions] = useState<{
     excel: () => void;
     pdf: () => void;
     disabled: boolean;
   } | null>(null);
-  const [period, setPeriod] = useState<"daily" | "monthly">("daily");
+  const period: "daily" | "monthly" = searchParams.get("reportPeriod") === "monthly" ? "monthly" : "daily";
+  const setPeriod = (value: "daily" | "monthly") => {
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      next.set("reportPeriod", value);
+      return next;
+    }, { replace: true });
+  };
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
   const [worker, setWorker] = useState("");
