@@ -577,7 +577,10 @@ async def revenue_pdf(period: str = PeriodQ, start: str | None = None, end: str 
             x = left + slot * (index + 0.5)
             y = bottom + (value / axis_max) * plot_height
             points.append((x, y))
-            label = clean_labels[index][:8]
+            # Keep day/month legible on the compact chart; the full period is
+            # printed in the detailed table below the chart.
+            raw_label = clean_labels[index]
+            label = raw_label[-5:] if len(raw_label) == 10 and raw_label[4] == "-" else raw_label[:8]
             drawing.add(String(
                 x, 12, label, fontName="Helvetica", fontSize=5.2,
                 textAnchor="middle", fillColor=ink,
@@ -598,6 +601,12 @@ async def revenue_pdf(period: str = PeriodQ, start: str | None = None, end: str 
                     x - bar_width / 2, bottom, bar_width, height,
                     fillColor=fill, strokeColor=fill, strokeWidth=0.3,
                 ))
+                if chart_kind == "bar" and count <= 20:
+                    drawing.add(String(
+                        x, min(y + 3, top + 7), f"{int(value)}",
+                        fontName="Helvetica", fontSize=6,
+                        textAnchor="middle", fillColor=ink,
+                    ))
         drawing.add(Line(left, bottom, right, bottom, strokeColor=muted, strokeWidth=0.6))
         return drawing
 
@@ -734,7 +743,6 @@ async def revenue_pdf(period: str = PeriodQ, start: str | None = None, end: str 
         ("RIGHTPADDING", (0, 0), (-1, -1), 5),
         ("TOPPADDING", (0, 0), (-1, -1), 4),
         ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
-        ("ROWBACKGROUNDS", (0, 1), (-1, -2), [white, pale_blue]),
         ("BACKGROUND", (0, -1), (-1, -1), pale_gold),
         ("LINEABOVE", (0, -1), (-1, -1), 1, gold),
     ]))
