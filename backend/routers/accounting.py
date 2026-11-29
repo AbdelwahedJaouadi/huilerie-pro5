@@ -426,7 +426,13 @@ async def list_treasury_accounts(_: dict = Depends(require_admin)):
         opening = _accounting_decimal(row.get("opening_balance_amount_tnd"))
         incoming = _accounting_decimal(movement_totals.get("incoming"))
         outgoing = _accounting_decimal(movement_totals.get("outgoing"))
-        row["current_balance_tnd"] = format(opening + incoming - outgoing, ".3f") if row.get("opening_balance_status") == "CONFIGURED" and row.get("account_type") in ("CASH", "BANK") else None
+        # Bank accounts expose the ledger balance even before an opening balance is configured.
+        # In that case the opening component is zero and only confirmed ledger movements count.
+        # Cash accounts keep the existing requirement for an explicitly configured opening balance.
+        has_balance_basis = row.get("account_type") == "BANK" or (
+            row.get("account_type") == "CASH" and row.get("opening_balance_status") == "CONFIGURED"
+        )
+        row["current_balance_tnd"] = format(opening + incoming - outgoing, ".3f") if has_balance_basis else None
     return {"accounts": _safe(rows), "currency": "TND",
             "opening_balances_configured": opening_configured,
             "ledger_enabled": True, "movement_recording_enabled": True,
