@@ -594,7 +594,7 @@ export default function Workforce() {
                     <div className="rounded-lg bg-white px-3 py-2">
                       <div className="text-[11px] font-medium text-stone-500">{ar ? "مجموع مبالغ العمل القابلة للحساب" : "Montant total du travail calculable"}</div>
                       <div className="mt-1 text-base font-bold text-amber-900" dir="ltr">{formatWorkAmount(historyTotals.amount, locale)}</div>
-                      {historyTotals.amountUnavailableWorkers > 0 && <div className="mt-1 text-[10px] font-medium text-amber-700">{ar ? `غير محسوب لـ ${historyTotals.amountUnavailableWorkers} عامل(ة) بسبب الأجر الشهري أو نقص/خطأ في التوقيت.` : `Non calculé pour ${historyTotals.amountUnavailableWorkers} employé(s) : salaire mensuel ou pointage incomplet/invalide.`}</div>}
+                      {historyTotals.amountUnavailableWorkers > 0 && <div className="mt-1 text-[10px] font-medium text-amber-700">{ar ? `غير محسوب لـ ${historyTotals.amountUnavailableWorkers} عامل(ة) بسبب الأجر الشهري أو غير المحدد أو نقص/خطأ في التوقيت.` : `Non calculé pour ${historyTotals.amountUnavailableWorkers} employé(s) : salaire mensuel/non renseigné ou pointage incomplet/invalide.`}</div>}
                     </div>
                   </div>
                 </td>
