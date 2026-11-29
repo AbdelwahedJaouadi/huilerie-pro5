@@ -1,5 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { useLocation, useSearchParams } from "react-router-dom";
+import { useMemo, useState, type ReactNode } from "react";
 import SituationJournaliere from "@/components/accounting/SituationJournaliere";
 import ReconciliationPreview from "@/components/accounting/ReconciliationPreview";
 import TreasuryAccounts from "@/components/accounting/TreasuryAccounts";
@@ -138,55 +137,7 @@ export default function Comptabilite() {
     staleTime: 30_000,
   });
   const data = query.data;
-  const location = useLocation();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const shouldPersistAccountingTab = !location.pathname.startsWith("/commercial");
-  const validTabs = ["overview", "daily", "reconciliation", "treasury"] as const;
-  type AccountingTab = (typeof validTabs)[number];
-  const requestedTab = shouldPersistAccountingTab ? searchParams.get("accountingTab") : null;
-  const accountingTabStorageKey = `accountingTab:${location.pathname}`;
-  const [activeTab, setActiveTabState] = useState<AccountingTab>(() => {
-    if (shouldPersistAccountingTab && validTabs.includes(requestedTab as AccountingTab)) {
-      return requestedTab as AccountingTab;
-    }
-    if (shouldPersistAccountingTab) {
-      try {
-        const storedTab = window.sessionStorage.getItem(accountingTabStorageKey);
-        if (validTabs.includes(storedTab as AccountingTab)) return storedTab as AccountingTab;
-      } catch {
-        // Storage may be unavailable; the URL remains the primary persistence mechanism.
-      }
-    }
-    return "overview";
-  });
-
-  // Restore from the URL first, otherwise preserve the last tab in this browser session.
-  useEffect(() => {
-    if (!shouldPersistAccountingTab) return;
-    if (validTabs.includes(requestedTab as AccountingTab)) {
-      const nextTab = requestedTab as AccountingTab;
-      setActiveTabState(nextTab);
-      try { window.sessionStorage.setItem(accountingTabStorageKey, nextTab); } catch { /* ignore storage errors */ }
-      return;
-    }
-    try { window.sessionStorage.setItem(accountingTabStorageKey, activeTab); } catch { /* ignore storage errors */ }
-    setSearchParams((current) => {
-      const next = new URLSearchParams(current);
-      if (!next.has("accountingTab")) next.set("accountingTab", activeTab);
-      return next;
-    }, { replace: true });
-  }, [shouldPersistAccountingTab, requestedTab, accountingTabStorageKey]);
-
-  const setActiveTab = (tab: AccountingTab) => {
-    setActiveTabState(tab);
-    if (!shouldPersistAccountingTab) return;
-    try { window.sessionStorage.setItem(accountingTabStorageKey, tab); } catch { /* ignore storage errors */ }
-    setSearchParams((current) => {
-      const next = new URLSearchParams(current);
-      next.set("accountingTab", tab);
-      return next;
-    }, { replace: true });
-  };
+  const [activeTab, setActiveTab] = useState<"overview" | "daily" | "reconciliation" | "treasury">("overview");
   const queryClient = useQueryClient();
   const passiveQuery = useQuery({
     queryKey: ["accounting-passive-incomes", fromDate, toDate],
@@ -263,14 +214,22 @@ export default function Comptabilite() {
     };
   }, [data]);
 
-  const serviceRows = data?.traditional_invoices || [];
-  const saleRows = data?.commercial_sales_invoices || [];
+  if (query.isPending) return <div className="mx-auto max-w-7xl p-6 text-stone-600">{ar ? "جارٍ تحميل البيانات المحاسبية…" : "Chargement des données comptables…"}</div>;
+  if (query.isError || !data) return <div className="mx-auto max-w-7xl p-6">
+    <Card className="border-red-200"><CardContent className="flex items-center gap-3 p-5 text-red-800">
+      <AlertTriangle className="size-5" /> {ar ? "تعذّر تحميل البيانات المحاسبية. تحقق من الجلسة ثم أعد المحاولة." : "Impossible de charger les données comptables. Vérifiez la session et réessayez."}
+      <button className="ms-auto inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm" onClick={() => void query.refetch()}><RefreshCw className="size-4" /> {ar ? "إعادة المحاولة" : "Réessayer"}</button>
+    </CardContent></Card>
+  </div>;
+
+  const serviceRows = data.traditional_invoices || [];
+  const saleRows = data.commercial_sales_invoices || [];
   const fmt = (value: unknown) => money(value);
   return <div className="accounting-print-area mx-auto max-w-7xl space-y-6">\n    <style>{`@media print { @page { size: A4 landscape; margin: 10mm; } body * { visibility: hidden !important; } .accounting-print-area, .accounting-print-area * { visibility: visible !important; } .accounting-print-area { position: absolute !important; inset: 0 auto auto 0 !important; width: 100% !important; max-width: none !important; padding: 0 !important; margin: 0 !important; } .accounting-print-area .no-print, .accounting-print-area button, .accounting-print-area input, .accounting-print-area select, .accounting-print-area textarea { display: none !important; } .accounting-print-area .overflow-x-auto { overflow: visible !important; } .accounting-print-area table { min-width: 0 !important; width: 100% !important; font-size: 8px !important; } .accounting-print-area th, .accounting-print-area td { padding: 3px 4px !important; } .accounting-print-area .shadow-sm { box-shadow: none !important; } .accounting-print-area .rounded-lg { break-inside: avoid; } }`}</style>
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div>
         <div className="flex items-center gap-2"><ReceiptText className="size-6 text-emerald-700" /><h1 className="text-2xl font-bold text-stone-900">{ar ? "المحاسبة" : "Comptabilité"}</h1></div>
-        <p className="mt-1 text-sm text-stone-500">{ar ? "عرض موحّد لـ Oro Verde والتسيير التجاري · الموسم الحالي:" : "Vue consolidée Oro Verde et Gestion Commerciale · saison active :"} {data?.active_season ?? "—"} · {ar ? "للقراءة فقط" : "lecture seule"}</p>
+        <p className="mt-1 text-sm text-stone-500">{ar ? "عرض موحّد لـ Oro Verde والتسيير التجاري · الموسم الحالي:" : "Vue consolidée Oro Verde et Gestion Commerciale · saison active :"} {data.active_season} · {ar ? "للقراءة فقط" : "lecture seule"}</p>
       </div>
 
     </div>
@@ -282,14 +241,7 @@ export default function Comptabilite() {
       <button type="button" onClick={() => setActiveTab("treasury")} className={`rounded-lg px-4 py-2 text-sm font-semibold ${activeTab === "treasury" ? "bg-emerald-700 text-white" : "bg-stone-100 text-stone-700 hover:bg-stone-200"}`}>{ar ? "الخزينة والبنوك" : "Trésorerie/Caisse"}</button>
     </div>
 
-    {activeTab === "overview" && (query.isPending ? (
-      <div className="rounded-lg border border-stone-200 p-5 text-stone-600">{ar ? "جارٍ تحميل البيانات المحاسبية…" : "Chargement des données comptables…"}</div>
-    ) : query.isError || !data ? (
-      <Card className="border-red-200"><CardContent className="flex items-center gap-3 p-5 text-red-800">
-        <AlertTriangle className="size-5" /> {ar ? "تعذّر تحميل البيانات المحاسبية. تحقق من الجلسة ثم أعد المحاولة." : "Impossible de charger les données comptables. Vérifiez la session et réessayez."}
-        <button className="ms-auto inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm" onClick={() => void query.refetch()}><RefreshCw className="size-4" /> {ar ? "إعادة المحاولة" : "Réessayer"}</button>
-      </CardContent></Card>
-    ) : <>
+    {activeTab === "overview" && <>
     <div className="hidden print:block border-b pb-3">
       <h2 className="text-xl font-bold">{ar ? "تقرير المحاسبة — Oro Verde و GS" : "Rapport comptable — Oro Verde et GS"}</h2>
       <p className="text-sm">{ar ? "الفترة:" : "Période :"} {periodLabel} · {ar ? "الموسم:" : "Saison :"} {data.active_season}</p>
@@ -438,7 +390,7 @@ export default function Comptabilite() {
         </div>
       </CardContent>
     </Card>
-    </>)}
+    </>}
     {activeTab === "daily" && <SituationJournaliere />}
     {activeTab === "reconciliation" && <ReconciliationPreview />}
     {activeTab === "treasury" && <><TreasuryAccounts /><TreasuryMovementPreview /><TreasuryMovementRegister /><BankStatementPreview /></>}
