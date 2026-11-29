@@ -59,6 +59,15 @@ export default function TreasuryMovementRegister(){
   if(query.isPending)return <p className="p-4 text-sm text-stone-500">{ar?"جارٍ تحميل سجل الحركات…":"Chargement du registre des mouvements…"}</p>;
   if(query.isError||!query.data)return <Card className="border-red-200"><CardContent className="flex items-center gap-3 p-4 text-red-800"><AlertTriangle className="size-5"/>{ar?"تعذّر تحميل سجل الحركات.":"Impossible de charger le registre."}<button type="button" onClick={()=>void query.refetch()} className="ms-auto inline-flex items-center gap-2 rounded-lg border px-3 py-2"><RefreshCw className="size-4"/>{ar?"إعادة المحاولة":"Réessayer"}</button></CardContent></Card>;
   const data=query.data; const first=data.total_count===0?0:data.offset+1; const last=Math.min(data.offset+data.rows.length,data.total_count);
+  // Totals cover only the rows on the current register page, after filters.
+  const pageTotals=data.rows.reduce((totals,row)=>{
+    const method=(row.payment_method||"").toUpperCase();
+    const amount=Number(String(row.amount_tnd??"0").replace(",","."));
+    if(!Number.isFinite(amount))return totals;
+    const bucket=/CHEQUE|CHÈQUE/.test(method)?"cheque":/^(CASH|ESPÈCES|ESPECES)$/.test(method)?"cash":null;
+    if(bucket)totals[bucket][row.direction]+=amount;
+    return totals;
+  },{cash:{IN:0,OUT:0},cheque:{IN:0,OUT:0}});
   return <Card data-testid="treasury-movement-register">
     <CardHeader>
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -91,6 +100,28 @@ export default function TreasuryMovementRegister(){
         <td className="px-2 py-3 text-right font-semibold tabular-nums">{money(row.amount_tnd)} TND</td>
         <td className="px-2 py-3"><span className={`text-xs font-semibold ${row.reconciliation_status==="RECONCILED"?"text-emerald-700":"text-amber-800"}`}>{row.source_type==="WORKER_PAYMENT"?(ar?"مدفوع — مطابقة إدارية":"Payé — rapprochement administratif"):statusLabel(row.settlement_status,ar)}</span><div className="mt-1 text-xs text-stone-500">{row.reconciliation_status==="RECONCILED"?(row.source_type==="WORKER_PAYMENT"?(ar?"مطابق إدارياً":"Rapproché administrativement"):(ar?"مطابق":"Rapproché")):(ar?"غير مطابق":"Non rapproché")}</div>{row.bank_statement_reference&&<div className="mt-1 text-xs text-stone-500">{ar?"مرجع البنك":"Réf. banque"}: {row.bank_statement_reference}</div>}{(row.source_type==="TRADITIONAL_RECEIPT"||row.source_type==="GS_SALE_PAYMENT")&&row.direction==="IN"&&row.payment_method==="CHEQUE"&&row.settlement_status==="PENDING_CHEQUE_CLEARANCE"&&<button type="button" onClick={()=>{setSelectedCheque(row);setEncashmentDate(new Date().toISOString().slice(0,10));setBankReference("");setStatementVerified(false);}} className="mt-2 rounded-lg bg-emerald-700 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800">{ar?"تأكيد تحصيل الشيك":"Confirmer l’encaissement"}</button>}</td>
       </tr>)}</tbody></table></div>}
+      <div className="overflow-x-auto rounded-lg border border-stone-200">
+        <table className="w-full text-sm">
+          <thead><tr className="bg-stone-50 text-left text-xs text-stone-500">
+            <th className="px-3 py-2">{ar?"إجمالي المبلغ":"Total montant"}</th>
+            <th className="px-3 py-2 text-right">{ar?"دخول":"Entrée"}</th>
+            <th className="px-3 py-2 text-right">{ar?"خروج":"Sortie"}</th>
+          </tr></thead>
+          <tbody>
+            <tr className="border-t">
+              <th className="px-3 py-3 text-left font-semibold">{ar?"إجمالي مبلغ الصندوق (نقداً)":"Total montant caisse (espèces)"}</th>
+              <td className="px-3 py-3 text-right font-semibold tabular-nums text-emerald-700">{money(pageTotals.cash.IN.toFixed(3))} TND</td>
+              <td className="px-3 py-3 text-right font-semibold tabular-nums text-rose-700">{money(pageTotals.cash.OUT.toFixed(3))} TND</td>
+            </tr>
+            <tr className="border-t">
+              <th className="px-3 py-3 text-left font-semibold">{ar?"إجمالي مبلغ الشيكات":"Total montant chèques"}</th>
+              <td className="px-3 py-3 text-right font-semibold tabular-nums text-emerald-700">{money(pageTotals.cheque.IN.toFixed(3))} TND</td>
+              <td className="px-3 py-3 text-right font-semibold tabular-nums text-rose-700">{money(pageTotals.cheque.OUT.toFixed(3))} TND</td>
+            </tr>
+          </tbody>
+        </table>
+        <p className="border-t bg-stone-50 px-3 py-2 text-xs text-stone-500">{ar?"المجاميع تخص الحركات المعروضة في الصفحة الحالية بعد تطبيق المرشحات؛ تتغير عند الانتقال بين الصفحات.":"Totaux des mouvements affichés sur la page actuelle après filtres; ils changent lors du changement de page."}</p>
+      </div>
       <div className="flex items-center justify-between gap-3">
         <button type="button" disabled={offset===0} onClick={()=>setOffset(Math.max(0,offset-limit))} className="rounded-lg border px-3 py-2 text-sm disabled:opacity-40">{ar?"السابق":"Précédent"}</button>
         <span className="text-xs text-stone-500">{ar?"صفحة":"Page"} {Math.floor(offset/limit)+1} / {Math.max(1,Math.ceil(data.total_count/limit))}</span>
