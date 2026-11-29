@@ -1,4 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
+import { useSearchParams } from "react-router-dom";
 import SituationJournaliere from "@/components/accounting/SituationJournaliere";
 import ReconciliationPreview from "@/components/accounting/ReconciliationPreview";
 import TreasuryAccounts from "@/components/accounting/TreasuryAccounts";
@@ -137,7 +138,20 @@ export default function Comptabilite() {
     staleTime: 30_000,
   });
   const data = query.data;
-  const [activeTab, setActiveTab] = useState<"overview" | "daily" | "reconciliation" | "treasury">("overview");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const validTabs = ["overview", "daily", "reconciliation", "treasury"] as const;
+  type AccountingTab = (typeof validTabs)[number];
+  const requestedTab = searchParams.get("accountingTab");
+  const activeTab: AccountingTab = validTabs.includes(requestedTab as AccountingTab)
+    ? (requestedTab as AccountingTab)
+    : "overview";
+  const setActiveTab = (tab: AccountingTab) => {
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      next.set("accountingTab", tab);
+      return next;
+    }, { replace: true });
+  };
   const queryClient = useQueryClient();
   const passiveQuery = useQuery({
     queryKey: ["accounting-passive-incomes", fromDate, toDate],
