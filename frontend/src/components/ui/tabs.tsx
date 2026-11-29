@@ -21,7 +21,7 @@ function Tabs({
     (path) => location.pathname === path || location.pathname.startsWith(`${path}/`)
   )
   const savedValue = shouldPersist ? searchParams.get(tabParam) : null
-  const selectedValue = savedValue ?? props.value ?? props.defaultValue
+  const selectedValue = props.value !== undefined ? props.value : (savedValue ?? props.defaultValue)
 
   return (
     <TabsPrimitive.Root
