@@ -270,7 +270,7 @@ export default function Comptabilite() {
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div>
         <div className="flex items-center gap-2"><ReceiptText className="size-6 text-emerald-700" /><h1 className="text-2xl font-bold text-stone-900">{ar ? "المحاسبة" : "Comptabilité"}</h1></div>
-        <p className="mt-1 text-sm text-stone-500">{ar ? "عرض موحّد لـ Oro Verde والتسيير التجاري · الموسم الحالي:" : "Vue consolidée Oro Verde et Gestion Commerciale · saison active :"} {data.active_season} · {ar ? "للقراءة فقط" : "lecture seule"}</p>
+        <p className="mt-1 text-sm text-stone-500">{ar ? "عرض موحّد لـ Oro Verde والتسيير التجاري · الموسم الحالي:" : "Vue consolidée Oro Verde et Gestion Commerciale · saison active :"} {data?.active_season ?? "—"} · {ar ? "للقراءة فقط" : "lecture seule"}</p>
       </div>
 
     </div>
