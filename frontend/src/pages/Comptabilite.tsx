@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
 import SituationJournaliere from "@/components/accounting/SituationJournaliere";
 import ReconciliationPreview from "@/components/accounting/ReconciliationPreview";
@@ -144,10 +144,23 @@ export default function Comptabilite() {
   const validTabs = ["overview", "daily", "reconciliation", "treasury"] as const;
   type AccountingTab = (typeof validTabs)[number];
   const requestedTab = shouldPersistAccountingTab ? searchParams.get("accountingTab") : null;
-  const activeTab: AccountingTab = shouldPersistAccountingTab && validTabs.includes(requestedTab as AccountingTab)
-    ? (requestedTab as AccountingTab)
-    : "overview";
+  const [activeTab, setActiveTabState] = useState<AccountingTab>(() =>
+    shouldPersistAccountingTab && validTabs.includes(requestedTab as AccountingTab)
+      ? (requestedTab as AccountingTab)
+      : "overview"
+  );
+
+  // Keep the visible tab synchronized with browser navigation and the URL.
+  // Local state changes immediately on click; the query parameter preserves it on refresh.
+  useEffect(() => {
+    const nextTab: AccountingTab = shouldPersistAccountingTab && validTabs.includes(requestedTab as AccountingTab)
+      ? (requestedTab as AccountingTab)
+      : "overview";
+    setActiveTabState(nextTab);
+  }, [shouldPersistAccountingTab, requestedTab]);
+
   const setActiveTab = (tab: AccountingTab) => {
+    setActiveTabState(tab);
     if (!shouldPersistAccountingTab) return;
     setSearchParams((current) => {
       const next = new URLSearchParams(current);
