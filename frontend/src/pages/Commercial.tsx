@@ -438,7 +438,7 @@ export default function Commercial({ embeddedStockView }: { embeddedStockView?: 
   const tankHistoryInvoices = useQuery({ queryKey: ["commercial", "tank-history-invoices"], queryFn: () => apiGetAllPages<AnyRecord>("/commercial/v1/sales-invoices", 500), enabled: ready && tab === "overview" && !!selectedOverviewTankId });
   const movements = useQuery({ queryKey: ["commercial", "movements"], queryFn: () => apiGetAllPages<AnyRecord>("/commercial/v1/stock-movements", 500), enabled: ready && tab === "stock" && stockView === "movements" });
   const internalMovementDocuments = useQuery({ queryKey: ["commercial", "internal-movements"], queryFn: () => apiGetAllPages<AnyRecord>("/commercial/v1/internal-movements", 500), enabled: ready && tab === "transfers" });
-  const oilPurchases = useQuery({ queryKey: ["commercial", "oil-purchases"], queryFn: () => apiGetAllPages<AnyRecord>("/commercial/v1/oil-purchases", 500), enabled: ready && (tab === "transfers" || (tab === "procurement" && (procurementView === "customer-purchases" || procurementView === "purchases"))) });
+  const oilPurchases = useQuery({ queryKey: ["commercial", "oil-purchases"], queryFn: () => apiGetAllPages<AnyRecord>("/commercial/v1/oil-purchases", 500), enabled: ready && (tab === "transfers" || (tab === "procurement" && (procurementView === "customer-purchases" || procurementView === "purchases")) || (tab === "stock" && stockView === "chargement")) });
   const oilPurchasePayments = useQuery({ queryKey: ["commercial", "oil-purchase-payments", selectedOilPurchaseId], queryFn: () => apiGetAllPages<AnyRecord>(`/commercial/v1/oil-purchases/${encodeURIComponent(selectedOilPurchaseId)}/payments`, 500), enabled: ready && (tab === "transfers" || (tab === "procurement" && procurementView === "customer-purchases")) && !!selectedOilPurchaseId });
   const oilPurchaseStatement = useQuery({ queryKey: ["commercial", "oil-purchase-statement", oilPurchaseStatementCustomerId], queryFn: () => apiGet<AnyRecord>("/commercial/v1/oil-purchases/customers/" + encodeURIComponent(oilPurchaseStatementCustomerId) + "/statement"), enabled: ready && (tab === "transfers" || (tab === "procurement" && procurementView === "customer-purchases")) && !!oilPurchaseStatementCustomerId });
   const oilPurchaseMill = useQuery({ queryKey: ["mill"], queryFn: () => apiGet<AnyRecord>("/mill"), enabled: ready && (tab === "transfers" || (tab === "procurement" && procurementView === "customer-purchases")) && !!oilPurchaseStatementCustomerId });
@@ -2596,11 +2596,20 @@ export default function Commercial({ embeddedStockView }: { embeddedStockView?: 
             <TableBody>
               {(() => {
                 const normalizedSearch = chargementSearch.trim().toLocaleLowerCase();
-                const rows = [...purchaseRows]
-                  .filter((purchase) => purchase.purchase_kind !== "OIL")
-                  .filter((purchase) => chargementFilter === "ALL" || String(purchase.status ?? "").toUpperCase() === chargementFilter)
+                const customerOlivePurchases = (oilPurchases.data ?? []).filter((item) => item.product_kind === "OLIVE");
+                const rows = [
+                  ...purchaseRows.filter((purchase) => purchase.purchase_kind !== "OIL"),
+                  ...customerOlivePurchases,
+                ]
+                  .filter((purchase) => purchase.document_type === "BAH" || chargementFilter === "ALL" || String(purchase.status ?? "").toUpperCase() === chargementFilter)
                   .filter((purchase) => {
                     if (!normalizedSearch) return true;
+                    if (purchase.document_type === "BAH") {
+                      const code = [purchase.document_number, purchase.traceability_code].filter(Boolean).join(" ");
+                      return code.toLocaleLowerCase().includes(normalizedSearch)
+                        || String(purchase.customer_name ?? "").toLocaleLowerCase().includes(normalizedSearch)
+                        || String(purchase.customer_phone ?? "").toLocaleLowerCase().includes(normalizedSearch);
+                    }
                     const supplier = supplierRows.find((item) => item.id === purchase.supplier_id);
                     const code = [purchase.batch_code, purchase.document_number, ...(purchase.batch_codes ?? [])].filter(Boolean).join(" ");
                     return code.toLocaleLowerCase().includes(normalizedSearch)
@@ -2610,6 +2619,49 @@ export default function Commercial({ embeddedStockView }: { embeddedStockView?: 
                   .sort((a, b) => String(b.purchase_date ?? b.created_at ?? "").localeCompare(String(a.purchase_date ?? a.created_at ?? "")));
                 if (!rows.length) return <EmptyRow colSpan={13} text={l.noRows} />;
                 return rows.map((purchase) => {
+                  if (purchase.document_type === "BAH" && purchase.product_kind === "OLIVE") {
+                    const linkedLot = (lots.data ?? []).find((lot) => lot.id === purchase.lot_id);
+                    const lotId = String(purchase.lot_id ?? "");
+                    const linkedAssessments = (quality.data ?? []).filter((assessment) =>
+                      (assessment.olive_lot_id ?? assessment.source_lot_id ?? assessment.lot_id) === lotId
+                    );
+                    const labLabel = linkedAssessments.length
+                      ? [...new Set(linkedAssessments.map((assessment) => assessment.laboratory_name ?? assessment.lab_name ?? assessment.laboratory ?? assessment.status ?? "Analyse enregistrée").filter(Boolean))].join(", ")
+                      : "Non analysé";
+                    const relatedRuns = (productionRuns.data ?? []).filter((run) => {
+                      const inputIds = [run.source_olive_lot_id, run.input_lot_id, run.source_lot_id, ...(run.input_lot_ids ?? []), ...(run.consumed_lot_ids ?? []), ...(run.inputs ?? []).map((input: AnyRecord) => input.olive_lot_id ?? input.lot_id)].filter(Boolean).map(String);
+                      return inputIds.includes(lotId);
+                    });
+                    const oilProduced = relatedRuns.reduce((sum, run) => sum + Number(run.actual_oil_output_kg ?? run.output_quantity_liters ?? run.output_liters ?? 0), 0);
+                    const totalKg = Number(purchase.quantity_kg ?? 0);
+                    const pressedKg = relatedRuns.reduce((sum, run) => sum + (run.inputs ?? []).filter((input: AnyRecord) => String(input.olive_lot_id ?? input.lot_id ?? "") === lotId).reduce((inputSum: number, input: AnyRecord) => inputSum + Number(input.quantity_kg ?? 0), 0), 0);
+                    const crushingStatus = pressedKg >= totalKg && totalKg > 0
+                      ? (lang === "ar" ? "عُصر بالكامل" : "Entièrement trituré")
+                      : pressedKg > 0
+                        ? (lang === "ar" ? "عُصر جزئياً" : "Partiellement trituré")
+                        : (lang === "ar" ? "لم يُعصر بعد" : "Non trituré");
+                    return <TableRow key={purchase.id} data-testid={`gs-chargement-customer-olive-row-${purchase.id}`} className="transition-colors hover:bg-emerald-50/40">
+                      <TableCell className="whitespace-nowrap">{date(purchase.purchase_date ?? purchase.created_at)}</TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        <div className="font-mono font-bold text-emerald-800">{purchaseCodeDisplay(purchase.document_number)}</div>
+                        <div className="text-xs text-stone-500">{purchaseCodeDisplay(purchase.traceability_code)}</div>
+                      </TableCell>
+                      <TableCell className="min-w-36 font-semibold">
+                        <div>{value(purchaseMill.data?.mill_name, "Oro Verde")}</div>
+                        <div className="text-xs font-normal text-stone-500">{lang === "ar" ? "الحريف" : "Client"}: {value(purchase.customer_name)}</div>
+                      </TableCell>
+                      <TableCell dir="ltr" className="whitespace-nowrap text-start">{value(purchase.customer_phone)}</TableCell>
+                      <TableCell className="min-w-32">{value(linkedLot?.variety_id, "—")}</TableCell>
+                      <TableCell className="whitespace-nowrap text-end font-semibold text-lime-800">{number(totalKg)}</TableCell>
+                      <TableCell className="whitespace-nowrap text-end font-semibold text-amber-700">{oilProduced > 0 ? number(oilProduced) : "—"}</TableCell>
+                      <TableCell className="min-w-32 text-xs">{labLabel}</TableCell>
+                      <TableCell className="whitespace-nowrap"><span className={`inline-flex rounded-full px-2 py-1 text-xs font-semibold ${pressedKg >= totalKg && totalKg > 0 ? "bg-emerald-100 text-emerald-800" : pressedKg > 0 ? "bg-amber-100 text-amber-800" : "bg-sky-100 text-sky-800"}`}>{crushingStatus}</span></TableCell>
+                      <TableCell className="whitespace-nowrap text-end">{money(purchase.unit_price_tnd_per_kg)}</TableCell>
+                      <TableCell className="whitespace-nowrap text-end font-semibold">{money(purchase.agreed_amount_tnd)}</TableCell>
+                      <TableCell className="text-center"><Button type="button" size="sm" variant="outline" data-testid={`gs-chargement-open-customer-purchase-${purchase.id}`} onClick={() => { setSelectedOilPurchaseReceipt(purchase); selectTab("customer-purchases"); }}>{lang === "ar" ? "وصل الشراء" : "Voir le bon"}</Button></TableCell>
+                      <TableCell className="min-w-40 max-w-64 text-xs text-stone-600">{lang === "ar" ? "شراء من حريف — ملك للمعصرة" : "Achat auprès d’un client — propriété de l’huilerie"}<div>{value(purchase.location_code, "—")} · {oilPurchaseStatusLabel(purchase.payment_status)}</div></TableCell>
+                    </TableRow>;
+                  }
                   const supplier = supplierRows.find((item) => item.id === purchase.supplier_id);
                   const purchaseCodes = [...new Set([purchase.batch_code, ...(purchase.batch_codes ?? [])].filter(Boolean).map(String))];
                   const sourceLots = (lots.data ?? []).filter((lot) => lot.source_purchase_id === purchase.id || (lot.batch_code && purchaseCodes.includes(String(lot.batch_code))));
