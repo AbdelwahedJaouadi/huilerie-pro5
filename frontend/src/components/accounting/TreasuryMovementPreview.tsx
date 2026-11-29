@@ -59,6 +59,16 @@ export default function TreasuryMovementPreview() {
   if(query.isPending) return <p className="p-4 text-sm text-stone-500">{ar?"جارٍ إعداد معاينة حركات الخزينة…":"Préparation de l’aperçu des mouvements…"}</p>;
   if(query.isError||!query.data) return <Card className="border-red-200"><CardContent className="flex items-center gap-3 p-4 text-red-800"><AlertTriangle className="size-5"/>{ar?"تعذّر تحميل المعاينة.":"Impossible de charger l’aperçu."}<button onClick={()=>void query.refetch()} className="ms-auto inline-flex items-center gap-2 rounded-lg border px-3 py-2"><RefreshCw className="size-4"/>{ar?"إعادة المحاولة":"Réessayer"}</button></CardContent></Card>;
   const data=query.data;
+  // Totals cover exactly the proposals displayed in this table, including blocked
+  // proposals; bank transfers and other payment methods are intentionally excluded.
+  const proposalTotals = data.candidates.reduce((totals, row) => {
+    const method = (row.payment_method || "").toUpperCase();
+    const amount = Number(String(row.amount ?? "0").replace(",", "."));
+    if (!Number.isFinite(amount)) return totals;
+    const bucket = /CHEQUE|CHÈQUE/.test(method) ? "cheque" : /CASH|ESPECES|ESPÈCES/.test(method) ? "cash" : null;
+    if (bucket) totals[bucket][row.direction] += amount;
+    return totals;
+  }, { cash: { IN: 0, OUT: 0 }, cheque: { IN: 0, OUT: 0 } });
   return <div className="space-y-4" data-testid="treasury-movement-preview">
     <div className="flex items-start gap-3 rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-950">
       <ShieldCheck className="mt-0.5 size-5 shrink-0"/>
@@ -96,6 +106,28 @@ export default function TreasuryMovementPreview() {
             }} className="mt-2 rounded-lg border border-sky-300 bg-sky-50 px-3 py-2 text-xs font-semibold text-sky-900 disabled:opacity-50">{recordMovement.isPending?(ar?"جارٍ التسجيل…":"Enregistrement…"):(ar?"تسجيل الحركة":"Enregistrer le mouvement")}</button> : null}
         </td>
       </tr>{expandedCandidate===row.candidate_key&&<tr className="border-b bg-sky-50/70"><td colSpan={9} className="px-4 py-4"><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 text-sm"><div><p className="font-semibold text-sky-900">{ar?"الفاتورة / المستند المرتبط":"Facture / document lié"}</p><p>{ar?"الرقم":"Numéro"}: {row.linked_document_number||row.source_document_number||"—"}</p><p>{ar?"التاريخ":"Date"}: {row.linked_document_date?String(row.linked_document_date).slice(0,10):"—"}</p><p className="break-all">{ar?"المعرّف":"Identifiant"}: {row.linked_document_id||"—"}</p>{row.load_code&&<p>{ar?"رمز الحمولة":"Code chargement"}: {row.load_code}</p>}</div><div><p className="font-semibold text-sky-900">{ar?"بيانات الطرف المقابل":"Coordonnées du tiers"}</p><p>{ar?"الاسم":"Nom"}: {row.party_name||"—"}</p><p>{ar?"المعرّف":"Identifiant"}: {row.party_id||"—"}</p><p>{ar?"الهاتف":"Téléphone"}: {row.party_phone||"—"}</p><p>{ar?"العنوان":"Adresse"}: {row.party_address||"—"}</p></div><div><p className="font-semibold text-sky-900">{ar?"تفاصيل الدفعة":"Détails du paiement"}</p><p>{ar?"تاريخ الدفع":"Date du paiement"}: {row.business_date||"—"}</p><p>{ar?"المبلغ":"Montant"}: {money(row.amount)} TND</p><p>{ar?"الطريقة":"Mode"}: {row.payment_method||"—"}</p><p>{ar?"مرجع البنك / الشيك":"Référence bancaire / chèque"}: {row.reference||row.external_reference||"—"}</p><p>{ar?"الحساب":"Compte"}: {row.account_name||"—"}</p>{row.linked_document_total!=null&&<p>{ar?"إجمالي الفاتورة":"Total facture"}: {money(String(row.linked_document_total))} TND</p>}{row.linked_document_paid!=null&&<p>{ar?"المدفوع":"Déjà payé"}: {money(String(row.linked_document_paid))} TND</p>}{row.linked_document_balance!=null&&<p>{ar?"المتبقي":"Solde"}: {money(String(row.linked_document_balance))} TND</p>}</div></div></td></tr>}</Fragment>)}</tbody></table></div>}
+      <div className="overflow-x-auto rounded-lg border border-stone-200">
+        <table className="w-full text-sm">
+          <thead><tr className="bg-stone-50 text-left text-xs text-stone-500">
+            <th className="px-3 py-2">{ar?"إجمالي المبلغ":"Total montant"}</th>
+            <th className="px-3 py-2 text-right">{ar?"دخول":"Entrée"}</th>
+            <th className="px-3 py-2 text-right">{ar?"خروج":"Sortie"}</th>
+          </tr></thead>
+          <tbody>
+            <tr className="border-t">
+              <th className="px-3 py-3 text-left font-semibold">{ar?"إجمالي مبلغ الصندوق (نقداً)":"Total montant caisse (espèces)"}</th>
+              <td className="px-3 py-3 text-right font-semibold tabular-nums text-emerald-700">{money(String(proposalTotals.cash.IN.toFixed(3)))} TND</td>
+              <td className="px-3 py-3 text-right font-semibold tabular-nums text-rose-700">{money(String(proposalTotals.cash.OUT.toFixed(3)))} TND</td>
+            </tr>
+            <tr className="border-t">
+              <th className="px-3 py-3 text-left font-semibold">{ar?"إجمالي مبلغ الشيكات":"Total montant chèques"}</th>
+              <td className="px-3 py-3 text-right font-semibold tabular-nums text-emerald-700">{money(String(proposalTotals.cheque.IN.toFixed(3)))} TND</td>
+              <td className="px-3 py-3 text-right font-semibold tabular-nums text-rose-700">{money(String(proposalTotals.cheque.OUT.toFixed(3)))} TND</td>
+            </tr>
+          </tbody>
+        </table>
+        <p className="border-t bg-stone-50 px-3 py-2 text-xs text-stone-500">{ar?"المجاميع تخص المقترحات المعروضة في الجدول، بما فيها المقترحات الموقوفة؛ ولا تشمل التحويلات البنكية.":"Totaux calculés sur les propositions affichées, y compris celles bloquées; les virements bancaires sont exclus."}</p>
+      </div>
       {recordMovement.isError&&<p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{ar?"تعذّر تسجيل الحركة: ":"Échec de l’enregistrement : "}{recordMovement.error instanceof Error?recordMovement.error.message:"Erreur inconnue"}</p>}
       {data.unresolved_items.map(item=><div key={item.source_type+item.source_id} className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm"><strong>{ar?"مراجعة مطلوبة":"À vérifier"} · {item.source_document_number||item.source_id}</strong>{item.party_name&&<p>{ar?"الحريف":"Client"}: {item.party_name}</p>}{item.business_date&&<p>{ar?"التاريخ":"Date"}: {item.business_date}</p>}{item.amount&&<p>{ar?"المبلغ":"Montant"}: {money(item.amount)} TND</p>}<p className="text-amber-900">{item.reason==="PAYMENT_CHILD_ID_MISSING"?(ar?"دفعة قديمة دون معرّف مستقل؛ عُرضت للمراجعة دون اختراع معرّف أو إتاحة تسجيلها.":"Ancien paiement sans identifiant propre : affiché pour examen, sans inventer d’identifiant ni autoriser son enregistrement."):(ar?"إلغاء قبض لا يثبت رجوع الأموال فعلياً إلى الصندوق أو البنك.":"L’annulation d’un règlement ne prouve pas le retour effectif des fonds en caisse ou en banque.")}</p></div>)}
       {Object.values(data.has_more).some(Boolean)&&<p className="text-xs text-amber-700">{ar?"تم بلوغ حد المعاينة؛ توجد سجلات إضافية غير معروضة.":"La limite d’aperçu est atteinte; d’autres documents ne sont pas affichés."}</p>}
