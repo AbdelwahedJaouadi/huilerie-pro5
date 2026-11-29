@@ -714,39 +714,6 @@ async def revenue_pdf(period: str = PeriodQ, start: str | None = None, end: str 
         ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
     ]))
 
-    # Exact period-by-period values supplement the compact chart, whose labels
-    # can be difficult to read when many daily periods are selected.
-    load_detail_data = [
-        [p("Période / الفترة", table_head),
-         p("Nombre de chargements / عدد الحمولات", table_head)]
-    ]
-    load_detail_data.extend([
-        [p(row.period), p(int(row.loads))]
-        for row in rep.rows
-    ])
-    load_detail_data.append([
-        p("TOTAL / المجموع", table_total),
-        p(int(rep.total.loads), table_total),
-    ])
-    load_detail_table = Table(
-        load_detail_data,
-        colWidths=[100 * mm, 85 * mm],
-        repeatRows=1,
-        hAlign="CENTER",
-    )
-    load_detail_table.setStyle(TableStyle([
-        ("BACKGROUND", (0, 0), (-1, 0), light_blue),
-        ("GRID", (0, 0), (-1, -1), 0.4, border),
-        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-        ("ALIGN", (0, 0), (-1, -1), "CENTER"),
-        ("LEFTPADDING", (0, 0), (-1, -1), 5),
-        ("RIGHTPADDING", (0, 0), (-1, -1), 5),
-        ("TOPPADDING", (0, 0), (-1, -1), 4),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
-        ("BACKGROUND", (0, -1), (-1, -1), pale_gold),
-        ("LINEABOVE", (0, -1), (-1, -1), 1, gold),
-    ]))
-
     main_headers = [
         ["Période", "Chargements", "Olives (kg)", "Huile (Li)", "Recettes (DT)"],
         HEAD_AR,
@@ -764,9 +731,6 @@ async def revenue_pdf(period: str = PeriodQ, start: str | None = None, end: str 
         Spacer(1, 10),
         chart_pair,
         Spacer(1, 4),
-        Paragraph(ar("DÉTAIL DES CHARGEMENTS PAR PÉRIODE"), section),
-        load_detail_table,
-        Spacer(1, 8),
         Paragraph(ar("SYNTHÈSE DES RÉSULTATS"), section),
         make_report_table(main_headers, main_rows, [36 * mm, 29 * mm, 32 * mm, 31 * mm, 42 * mm], 1),
         Spacer(1, 10),
