@@ -338,6 +338,25 @@ export default function Workforce() {
     return grouped;
   }, [records]);
 
+  const historyTotals = useMemo(() => {
+    let minutes = 0;
+    let amount = 0;
+    let amountUnavailableWorkers = 0;
+    for (const worker of visibleWorkers) {
+      const values = Array.from(historyByWorker.get(worker.id)?.values() ?? []);
+      minutes += values.reduce((sum, record) => sum + workedMinutes(record), 0);
+      if (values.length === 0) continue;
+      const hasIncompleteShift = values.some((record) => record.status === "PRESENT" && workedMinutes(record) === 0);
+      const hasSupportedSalaryType = worker.salary_type === "daily" || worker.salary_type === "hourly";
+      if (!hasSupportedSalaryType || worker.salary_amount == null || hasIncompleteShift) {
+        amountUnavailableWorkers += 1;
+        continue;
+      }
+      amount += values.reduce((sum, record) => sum + (workedAmount(worker, record) ?? 0), 0);
+    }
+    return { minutes, employees: visibleWorkers.length, amount, amountUnavailableWorkers };
+  }, [visibleWorkers, historyByWorker]);
+
   const recordsToday = useMemo(() => new Map(records.filter((record) => record.day === today).map((record) => [record.worker_id, record])), [records, today]);
   const openShiftsByWorker = useMemo(
     () => new Map((data.data?.open_shifts ?? []).map((record) => [record.worker_id, record])),
@@ -560,6 +579,27 @@ export default function Workforce() {
                 <td className="bg-amber-50/70 px-3 py-2 text-center font-semibold text-amber-900" dir="ltr">{totalWorkAmount == null ? "—" : formatWorkAmount(totalWorkAmount, locale)}</td>
               </tr>;
             })}</tbody>
+            <tfoot>
+              <tr>
+                <td colSpan={historyDays.length + 3} className="border-t-2 border-stone-300 bg-stone-100 px-3 py-3">
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <div className="rounded-lg bg-white px-3 py-2">
+                      <div className="text-[11px] font-medium text-stone-500">{ar ? "مجموع ساعات العمل" : "Total des heures travaillées"}</div>
+                      <div className="mt-1 text-base font-bold text-blue-900" dir="ltr">{durationLabel(historyTotals.minutes)}</div>
+                    </div>
+                    <div className="rounded-lg bg-white px-3 py-2">
+                      <div className="text-[11px] font-medium text-stone-500">{ar ? "عدد العمال المعروضين" : "Nombre d’employés affichés"}</div>
+                      <div className="mt-1 text-base font-bold text-stone-900" dir="ltr">{historyTotals.employees}</div>
+                    </div>
+                    <div className="rounded-lg bg-white px-3 py-2">
+                      <div className="text-[11px] font-medium text-stone-500">{ar ? "مجموع مبالغ العمل القابلة للحساب" : "Montant total du travail calculable"}</div>
+                      <div className="mt-1 text-base font-bold text-amber-900" dir="ltr">{formatWorkAmount(historyTotals.amount, locale)}</div>
+                      {historyTotals.amountUnavailableWorkers > 0 && <div className="mt-1 text-[10px] font-medium text-amber-700">{ar ? `غير محسوب لـ ${historyTotals.amountUnavailableWorkers} عامل(ة) بسبب الأجر الشهري أو غير المحدد أو نقص/خطأ في التوقيت.` : `Non calculé pour ${historyTotals.amountUnavailableWorkers} employé(s) : salaire mensuel/non renseigné ou pointage incomplet/invalide.`}</div>}
+                    </div>
+                  </div>
+                </td>
+              </tr>
+            </tfoot>
           </table></div>}
           <p className="mt-3 text-xs text-stone-500">{ar ? "يُحتسب الأجر اليومي بنسبة ساعات العمل من 8 ساعات، والأجر بالساعة حسب الساعات الفعلية. لا يُحسب الأجر الشهري لعدم تحديد طريقة تحويله إلى أجر يومي. الوردية المفتوحة أو ذات التوقيت غير الصحيح لا يظهر لها مبلغ حتى تصحيح الانصراف. لا يُخصم وقت الاستراحة. لا توجد سجلات في الفترة المختارة. عدم وجود سجل لا يعني الغياب." : "Le salaire journalier est proratisé sur une base de 8 heures; le salaire horaire suit les heures réellement travaillées. Le salaire mensuel n’est pas calculé faute de règle de conversion journalière. Les quarts ouverts ou invalides restent sans montant jusqu’à correction. Seules les pauses enregistrées manuellement sont déduites."}</p>
         </section>
