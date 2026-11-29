@@ -3397,13 +3397,14 @@ export default function Commercial({ embeddedStockView }: { embeddedStockView?: 
         .oil-purchase-statement-print tr { break-inside: avoid !important; }
         .oil-purchase-statement-print .rounded-lg { border: 1px solid #d6d3d1 !important; background: #f8fafc !important; }
         @page { size: A4 portrait; margin: 10mm; }
-      body:has(.oil-purchase-receipt-print) * { visibility: hidden !important; }
-      body:has(.oil-purchase-receipt-print) .oil-purchase-receipt-print,
-      body:has(.oil-purchase-receipt-print) .oil-purchase-receipt-print * { visibility: visible !important; }
-      body:has(.oil-purchase-receipt-print) .oil-purchase-receipt-print { position: absolute !important; inset: 0 !important; width: 100% !important; margin: 0 !important; padding: 8mm !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; background: #fff !important; color: #111 !important; }
-      body:has(.oil-purchase-receipt-print) .oil-purchase-receipt-print .no-print { display: none !important; }
-      body:has(.oil-purchase-receipt-print) .oil-purchase-statement-print,
-      body:has(.oil-purchase-receipt-print) .oil-purchase-statement-print * { visibility: hidden !important; }
+      /* Print only the customer olive/oil purchase receipt. Avoid :has() so the
+         receipt remains printable in browsers/print previews with limited selector support. */
+      .oil-purchase-receipt-print,
+      .oil-purchase-receipt-print * { visibility: visible !important; }
+      .oil-purchase-receipt-print { display: block !important; position: absolute !important; inset: 0 !important; width: 100% !important; margin: 0 !important; padding: 8mm !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; background: #fff !important; color: #111 !important; }
+      .oil-purchase-receipt-print .no-print { display: none !important; }
+      .oil-purchase-statement-print,
+      .oil-purchase-statement-print * { visibility: hidden !important; }
       }`}</style>
 
     </div>
