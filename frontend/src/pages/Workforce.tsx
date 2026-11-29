@@ -580,7 +580,7 @@ export default function Workforce() {
               </tr>;
             })}</tbody>
           </table></div>}
-          <div className="mt-3 grid grid-cols-1 gap-2 border-t-2 border-stone-300 bg-stone-100 p-3 sm:grid-cols-3" data-testid="workforce-history-summary">
+          <div className="mt-3 grid grid-cols-3 gap-2 border-t-2 border-stone-300 bg-stone-100 p-3" data-testid="workforce-history-summary">
             <div className="min-w-0 rounded-lg bg-white px-3 py-2">
               <div className="text-[11px] font-medium text-stone-500">{ar ? "مجموع ساعات العمل" : "Total des heures travaillées"}</div>
               <div className="mt-1 text-base font-bold text-blue-900" dir="ltr">{durationLabel(historyTotals.minutes)}</div>
