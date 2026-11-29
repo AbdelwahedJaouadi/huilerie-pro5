@@ -144,24 +144,43 @@ export default function Comptabilite() {
   const validTabs = ["overview", "daily", "reconciliation", "treasury"] as const;
   type AccountingTab = (typeof validTabs)[number];
   const requestedTab = shouldPersistAccountingTab ? searchParams.get("accountingTab") : null;
-  const [activeTab, setActiveTabState] = useState<AccountingTab>(() =>
-    shouldPersistAccountingTab && validTabs.includes(requestedTab as AccountingTab)
-      ? (requestedTab as AccountingTab)
-      : "overview"
-  );
+  const accountingTabStorageKey = `accountingTab:${location.pathname}`;
+  const [activeTab, setActiveTabState] = useState<AccountingTab>(() => {
+    if (shouldPersistAccountingTab && validTabs.includes(requestedTab as AccountingTab)) {
+      return requestedTab as AccountingTab;
+    }
+    if (shouldPersistAccountingTab) {
+      try {
+        const storedTab = window.sessionStorage.getItem(accountingTabStorageKey);
+        if (validTabs.includes(storedTab as AccountingTab)) return storedTab as AccountingTab;
+      } catch {
+        // Storage may be unavailable; the URL remains the primary persistence mechanism.
+      }
+    }
+    return "overview";
+  });
 
-  // Keep the visible tab synchronized with browser navigation and the URL.
-  // Local state changes immediately on click; the query parameter preserves it on refresh.
+  // Restore from the URL first, otherwise preserve the last tab in this browser session.
   useEffect(() => {
-    const nextTab: AccountingTab = shouldPersistAccountingTab && validTabs.includes(requestedTab as AccountingTab)
-      ? (requestedTab as AccountingTab)
-      : "overview";
-    setActiveTabState(nextTab);
-  }, [shouldPersistAccountingTab, requestedTab]);
+    if (!shouldPersistAccountingTab) return;
+    if (validTabs.includes(requestedTab as AccountingTab)) {
+      const nextTab = requestedTab as AccountingTab;
+      setActiveTabState(nextTab);
+      try { window.sessionStorage.setItem(accountingTabStorageKey, nextTab); } catch { /* ignore storage errors */ }
+      return;
+    }
+    try { window.sessionStorage.setItem(accountingTabStorageKey, activeTab); } catch { /* ignore storage errors */ }
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      if (!next.has("accountingTab")) next.set("accountingTab", activeTab);
+      return next;
+    }, { replace: true });
+  }, [shouldPersistAccountingTab, requestedTab, accountingTabStorageKey]);
 
   const setActiveTab = (tab: AccountingTab) => {
     setActiveTabState(tab);
     if (!shouldPersistAccountingTab) return;
+    try { window.sessionStorage.setItem(accountingTabStorageKey, tab); } catch { /* ignore storage errors */ }
     setSearchParams((current) => {
       const next = new URLSearchParams(current);
       next.set("accountingTab", tab);
@@ -244,14 +263,6 @@ export default function Comptabilite() {
     };
   }, [data]);
 
-  if (query.isPending) return <div className="mx-auto max-w-7xl p-6 text-stone-600">{ar ? "جارٍ تحميل البيانات المحاسبية…" : "Chargement des données comptables…"}</div>;
-  if (query.isError || !data) return <div className="mx-auto max-w-7xl p-6">
-    <Card className="border-red-200"><CardContent className="flex items-center gap-3 p-5 text-red-800">
-      <AlertTriangle className="size-5" /> {ar ? "تعذّر تحميل البيانات المحاسبية. تحقق من الجلسة ثم أعد المحاولة." : "Impossible de charger les données comptables. Vérifiez la session et réessayez."}
-      <button className="ms-auto inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm" onClick={() => void query.refetch()}><RefreshCw className="size-4" /> {ar ? "إعادة المحاولة" : "Réessayer"}</button>
-    </CardContent></Card>
-  </div>;
-
   const serviceRows = data.traditional_invoices || [];
   const saleRows = data.commercial_sales_invoices || [];
   const fmt = (value: unknown) => money(value);
@@ -271,7 +282,14 @@ export default function Comptabilite() {
       <button type="button" onClick={() => setActiveTab("treasury")} className={`rounded-lg px-4 py-2 text-sm font-semibold ${activeTab === "treasury" ? "bg-emerald-700 text-white" : "bg-stone-100 text-stone-700 hover:bg-stone-200"}`}>{ar ? "الخزينة والبنوك" : "Trésorerie/Caisse"}</button>
     </div>
 
-    {activeTab === "overview" && <>
+    {activeTab === "overview" && (query.isPending ? (
+      <div className="rounded-lg border border-stone-200 p-5 text-stone-600">{ar ? "جارٍ تحميل البيانات المحاسبية…" : "Chargement des données comptables…"}</div>
+    ) : query.isError || !data ? (
+      <Card className="border-red-200"><CardContent className="flex items-center gap-3 p-5 text-red-800">
+        <AlertTriangle className="size-5" /> {ar ? "تعذّر تحميل البيانات المحاسبية. تحقق من الجلسة ثم أعد المحاولة." : "Impossible de charger les données comptables. Vérifiez la session et réessayez."}
+        <button className="ms-auto inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm" onClick={() => void query.refetch()}><RefreshCw className="size-4" /> {ar ? "إعادة المحاولة" : "Réessayer"}</button>
+      </CardContent></Card>
+    ) : <>
     <div className="hidden print:block border-b pb-3">
       <h2 className="text-xl font-bold">{ar ? "تقرير المحاسبة — Oro Verde و GS" : "Rapport comptable — Oro Verde et GS"}</h2>
       <p className="text-sm">{ar ? "الفترة:" : "Période :"} {periodLabel} · {ar ? "الموسم:" : "Saison :"} {data.active_season}</p>
@@ -420,7 +438,7 @@ export default function Comptabilite() {
         </div>
       </CardContent>
     </Card>
-    </>}
+    </>)}
     {activeTab === "daily" && <SituationJournaliere />}
     {activeTab === "reconciliation" && <ReconciliationPreview />}
     {activeTab === "treasury" && <><TreasuryAccounts /><TreasuryMovementPreview /><TreasuryMovementRegister /><BankStatementPreview /></>}
