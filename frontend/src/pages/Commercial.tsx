@@ -438,7 +438,7 @@ export default function Commercial({ embeddedStockView }: { embeddedStockView?: 
   const tankHistoryInvoices = useQuery({ queryKey: ["commercial", "tank-history-invoices"], queryFn: () => apiGetAllPages<AnyRecord>("/commercial/v1/sales-invoices", 500), enabled: ready && tab === "overview" && !!selectedOverviewTankId });
   const movements = useQuery({ queryKey: ["commercial", "movements"], queryFn: () => apiGetAllPages<AnyRecord>("/commercial/v1/stock-movements", 500), enabled: ready && tab === "stock" && stockView === "movements" });
   const internalMovementDocuments = useQuery({ queryKey: ["commercial", "internal-movements"], queryFn: () => apiGetAllPages<AnyRecord>("/commercial/v1/internal-movements", 500), enabled: ready && tab === "transfers" });
-  const oilPurchases = useQuery({ queryKey: ["commercial", "oil-purchases"], queryFn: () => apiGetAllPages<AnyRecord>("/commercial/v1/oil-purchases", 500), enabled: ready && (tab === "transfers" || (tab === "procurement" && procurementView === "customer-purchases")) });
+  const oilPurchases = useQuery({ queryKey: ["commercial", "oil-purchases"], queryFn: () => apiGetAllPages<AnyRecord>("/commercial/v1/oil-purchases", 500), enabled: ready && (tab === "transfers" || (tab === "procurement" && (procurementView === "customer-purchases" || procurementView === "purchases"))) });
   const oilPurchasePayments = useQuery({ queryKey: ["commercial", "oil-purchase-payments", selectedOilPurchaseId], queryFn: () => apiGetAllPages<AnyRecord>(`/commercial/v1/oil-purchases/${encodeURIComponent(selectedOilPurchaseId)}/payments`, 500), enabled: ready && (tab === "transfers" || (tab === "procurement" && procurementView === "customer-purchases")) && !!selectedOilPurchaseId });
   const oilPurchaseStatement = useQuery({ queryKey: ["commercial", "oil-purchase-statement", oilPurchaseStatementCustomerId], queryFn: () => apiGet<AnyRecord>("/commercial/v1/oil-purchases/customers/" + encodeURIComponent(oilPurchaseStatementCustomerId) + "/statement"), enabled: ready && (tab === "transfers" || (tab === "procurement" && procurementView === "customer-purchases")) && !!oilPurchaseStatementCustomerId });
   const oilPurchaseMill = useQuery({ queryKey: ["mill"], queryFn: () => apiGet<AnyRecord>("/mill"), enabled: ready && (tab === "transfers" || (tab === "procurement" && procurementView === "customer-purchases")) && !!oilPurchaseStatementCustomerId });
@@ -2863,7 +2863,29 @@ export default function Commercial({ embeddedStockView }: { embeddedStockView?: 
             <TableCell>{purchase.status === "APPROVED" ? l.approved : purchase.status === "CANCELLED" ? (lang === "ar" ? "ملغى" : "Annulé") : l.draft}</TableCell>
             <TableCell>{purchase.status === "DRAFT" ? <div className="flex flex-wrap gap-2">{isAdmin && <Button size="sm" disabled={approvePurchase.isPending || !receivingLocationId} onClick={() => approvePurchase.mutate(purchase)}>{l.approve}</Button>}{canDeleteRecords && <Button size="sm" variant="destructive" disabled={cancelPurchase.isPending} onClick={() => { if (!window.confirm(lang === "ar" ? "سيتم إلغاء مسودة الشراء مع الاحتفاظ بها في سجل التدقيق. هل تؤكد؟" : "Annuler ce brouillon en conservant sa trace d’audit ?")) return; const reason = window.prompt(lang === "ar" ? "سبب الإلغاء (5 أحرف على الأقل):" : "Motif de l’annulation (5 caractères minimum) :"); if (reason && reason.trim().length >= 5) cancelPurchase.mutate({ purchase, reason: reason.trim() }); }}>{lang === "ar" ? "إلغاء" : "Annuler"}</Button>}</div> : purchase.status === "APPROVED" ? <Button size="sm" variant="outline" onClick={() => setSelectedPurchaseReceipt(purchase)}><Printer className="mr-1 size-4" />{lang === "ar" ? "طباعة / إعادة الطباعة" : "Imprimer / Réimprimer"}</Button> : "—"}</TableCell>
           </TableRow>)}
-          {(!purchases.isLoading && !(purchases.data?.length)) && <EmptyRow colSpan={8} text={l.noRows} />}
+          {(oilPurchases.data ?? []).filter((customerPurchase) => customerPurchase.product_kind === "OLIVE").map((customerPurchase) => {
+            const originalQuantity = Number(customerPurchase.quantity_kg ?? 0);
+            const remainingQuantity = (balances.data ?? [])
+              .filter((balance) => balance.lot_id === customerPurchase.lot_id && balance.product_kind === "OLIVE")
+              .reduce((total, balance) => total + Number(balance.quantity_kg ?? 0), 0);
+            const crushedQuantity = Math.max(0, originalQuantity - remainingQuantity);
+            const crushingStatus = remainingQuantity <= 0
+              ? (lang === "ar" ? "معصور بالكامل" : "Entièrement pressé")
+              : crushedQuantity > 0
+                ? (lang === "ar" ? "معصور جزئيًا" : "Partiellement pressé")
+                : (lang === "ar" ? "لم يُعصر بعد" : "Non pressé");
+            return <TableRow key={"customer-olive-purchase-" + customerPurchase.id} data-testid="customer-olive-purchase-row">
+              <TableCell className="font-mono font-bold text-stone-900">{purchaseCodeDisplay(customerPurchase.document_number)}</TableCell>
+              <TableCell className="font-mono font-bold text-stone-900">{purchaseCodeDisplay(customerPurchase.traceability_code)}</TableCell>
+              <TableCell><div className="font-semibold">{value(purchaseMill.data?.mill_name, "Oro Verde")}</div><div className="text-xs text-muted-foreground">{lang === "ar" ? "شراء من الحريف:" : "Acheté au client :"} {value(customerPurchase.customer_name, customerPurchase.customer_phone)}</div></TableCell>
+              <TableCell>{date(customerPurchase.purchase_date)}</TableCell>
+              <TableCell><div>{number(originalQuantity)} kg</div><div className="text-xs text-muted-foreground">{lang === "ar" ? "معصور:" : "Pressé :"} {number(crushedQuantity)} kg · {lang === "ar" ? "متبقٍ:" : "Restant :"} {number(remainingQuantity)} kg</div></TableCell>
+              <TableCell>{money(customerPurchase.agreed_amount_tnd)}</TableCell>
+              <TableCell><div>{crushingStatus}</div><div className="text-xs text-muted-foreground">{oilPurchaseStatusLabel(customerPurchase.payment_status)}</div></TableCell>
+              <TableCell><Button size="sm" variant="outline" onClick={() => { setSelectedOilPurchaseId(customerPurchase.id); setOilPurchasePaymentAmount(""); setOilPurchasePaymentReference(""); setOilPurchasePaymentDate(new Date().toISOString().slice(0, 10)); setOilPurchasePaymentKey(crypto.randomUUID()); }}>{lang === "ar" ? "عرض الوصل" : "Voir le bon"}</Button></TableCell>
+            </TableRow>;
+          })}
+          {(!purchases.isLoading && !(purchases.data?.length) && !(oilPurchases.data ?? []).some((purchase) => purchase.product_kind === "OLIVE")) && <EmptyRow colSpan={8} text={l.noRows} />}
         </TableBody></Table></div></CardContent></Card>
       </div>}
 
