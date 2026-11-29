@@ -35,7 +35,7 @@ function Tabs({
       value={selectedValue}
       onValueChange={(nextValue, eventDetails) => {
         props.onValueChange?.(nextValue, eventDetails)
-        if (shouldPersist) {
+        if (shouldPersist && props.value === undefined) {
           setSearchParams((current) => {
             const next = new URLSearchParams(current)
             next.set(tabParam, String(nextValue))
