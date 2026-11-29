@@ -62,10 +62,10 @@ export default function TreasuryMovementPreview() {
   // Totals cover exactly the proposals displayed in this table, including blocked
   // proposals; bank transfers and other payment methods are intentionally excluded.
   const proposalTotals = data.candidates.reduce((totals, row) => {
-    const method = (row.payment_method || "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toUpperCase();
+    const method = (row.payment_method || "").toUpperCase();
     const amount = Number(String(row.amount ?? "0").replace(",", "."));
     if (!Number.isFinite(amount)) return totals;
-    const bucket = /CHEQUE/.test(method) ? "cheque" : /CASH|ESPECES/.test(method) ? "cash" : null;
+    const bucket = /CHEQUE|CHÈQUE/.test(method) ? "cheque" : /CASH|ESPECES|ESPÈCES/.test(method) ? "cash" : null;
     if (bucket) totals[bucket][row.direction] += amount;
     return totals;
   }, { cash: { IN: 0, OUT: 0 }, cheque: { IN: 0, OUT: 0 } });
