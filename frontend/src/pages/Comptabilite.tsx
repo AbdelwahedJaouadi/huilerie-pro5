@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useLocation, useSearchParams } from "react-router-dom";
 import SituationJournaliere from "@/components/accounting/SituationJournaliere";
 import ReconciliationPreview from "@/components/accounting/ReconciliationPreview";
 import TreasuryAccounts from "@/components/accounting/TreasuryAccounts";
@@ -138,14 +138,17 @@ export default function Comptabilite() {
     staleTime: 30_000,
   });
   const data = query.data;
+  const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
+  const shouldPersistAccountingTab = !location.pathname.startsWith("/commercial");
   const validTabs = ["overview", "daily", "reconciliation", "treasury"] as const;
   type AccountingTab = (typeof validTabs)[number];
-  const requestedTab = searchParams.get("accountingTab");
-  const activeTab: AccountingTab = validTabs.includes(requestedTab as AccountingTab)
+  const requestedTab = shouldPersistAccountingTab ? searchParams.get("accountingTab") : null;
+  const activeTab: AccountingTab = shouldPersistAccountingTab && validTabs.includes(requestedTab as AccountingTab)
     ? (requestedTab as AccountingTab)
     : "overview";
   const setActiveTab = (tab: AccountingTab) => {
+    if (!shouldPersistAccountingTab) return;
     setSearchParams((current) => {
       const next = new URLSearchParams(current);
       next.set("accountingTab", tab);
