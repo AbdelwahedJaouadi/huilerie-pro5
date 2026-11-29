@@ -134,7 +134,10 @@ export default function Comptabilite() {
   const query = useQuery({
     queryKey: ["accounting-overview", fromDate, toDate],
     queryFn: () => apiGet<Overview>(`/accounting/overview${rangeQuery}`),
-    staleTime: 30_000,
+    // Keep the read-only accounting snapshot warm when navigating away and back.
+    // This avoids re-running the multi-collection overview query on every short revisit.
+    staleTime: 120_000,
+    gcTime: 10 * 60_000,
   });
   const data = query.data;
   const [activeTab, setActiveTab] = useState<"overview" | "daily" | "reconciliation" | "treasury">("overview");
