@@ -168,3 +168,24 @@ def test_supplier_payment_recording_rejects_unapproved_purchase():
         assert db["accounting_treasury_movements"].rows == []
 
     asyncio.run(run())
+
+def test_outgoing_supplier_cheque_is_reconciled_when_recorded():
+    row = build_movement_document(
+        {**candidate(method="CHEQUE", direction="OUT"), "source_type": "GS_SUPPLIER_PAYMENT"},
+        season_code="2627", actor_user_id="admin-1",
+        movement_id="movement-supplier-cheque", recorded_at=datetime(2026, 11, 20, tzinfo=timezone.utc),
+    )
+    assert row["movement_type"] == "DISBURSEMENT"
+    assert row["settlement_status"] == "CHEQUE_CLEARED"
+    assert row["reconciliation_status"] == "RECONCILED"
+
+
+def test_incoming_cheque_still_requires_confirmation():
+    row = build_movement_document(
+        candidate(method="CHEQUE", direction="IN"), season_code="2627",
+        actor_user_id="admin-1", movement_id="movement-incoming-cheque",
+        recorded_at=datetime(2026, 11, 20, tzinfo=timezone.utc),
+    )
+    assert row["settlement_status"] == "PENDING_CHEQUE_CLEARANCE"
+    assert row["reconciliation_status"] == "UNRECONCILED"
+
