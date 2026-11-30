@@ -32,7 +32,7 @@ export class ApiError extends Error {
 
 type JsonBody = unknown;
 
-async function request<T>(method: string, path: string, body?: JsonBody, externalSignal?: AbortSignal): Promise<T> {
+async function request<T>(method: string, path: string, body?: JsonBody, externalSignal?: AbortSignal, timeoutMs = 15000): Promise<T> {
   // Auth uses an httpOnly cookie issued by the Render backend.
   // React Query may cancel an obsolete request when the last observer unmounts;
   // forward that cancellation to fetch instead of leaving a stale request in flight.
@@ -43,7 +43,7 @@ async function request<T>(method: string, path: string, body?: JsonBody, externa
   } else {
     externalSignal?.addEventListener("abort", abortFromExternal, { once: true });
   }
-  const timeoutId = setTimeout(() => controller.abort(), 15000);
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
     const res = await fetch(`${BASE}${path}`, {
@@ -67,7 +67,7 @@ async function request<T>(method: string, path: string, body?: JsonBody, externa
     // Cancellation by React Query is not a server timeout and must stay a cancellation.
     if (externalSignal?.aborted) throw error;
     if (controller.signal.aborted) {
-      throw new Error("Session/API request timed out after 15 seconds. Check your connection and try again.");
+      throw new Error(`Session/API request timed out after ${Math.round(timeoutMs / 1000)} seconds. Check your connection and try again.`);
     }
     throw error;
   } finally {
@@ -79,7 +79,7 @@ async function request<T>(method: string, path: string, body?: JsonBody, externa
 // The response type is yours to declare: nothing infers across the Python boundary, so a
 // TS interface here mirrors the endpoint's Pydantic model by hand — keep the two in sync.
 export const apiGet = <T>(path: string, signal?: AbortSignal) => request<T>("GET", path, undefined, signal);
-export const apiPost = <T>(path: string, body?: JsonBody) => request<T>("POST", path, body ?? null);
+export const apiPost = <T>(path: string, body?: JsonBody, timeoutMs = 15000) => request<T>("POST", path, body ?? null, undefined, timeoutMs);
 export const apiPut = <T>(path: string, body?: JsonBody) => request<T>("PUT", path, body ?? null);
 export const apiPatch = <T>(path: string, body?: JsonBody) =>
   request<T>("PATCH", path, body ?? null);
