@@ -19,10 +19,10 @@ type AccountingExpense = { id:string; expense_type:string; description:string; e
 type ExpenseForm = Omit<AccountingExpense,"id"|"notes"> & {notes:string};
 type AccountingInvestment = { id:string; investment_type:string; description:string; investment_date:string; amount_tnd:string; payment_method:string; supplier?:string; notes?:string };
 const expenseTypeLabels: Record<string,string> = {ELECTRICITY:"Électricité",WAGES:"Salaires",MAINTENANCE:"Entretien et réparation",FUEL:"Carburant",TRANSPORT:"Transport",SUPPLIES:"Fournitures",RENT:"Loyer",INSURANCE:"Assurance",TAXES:"Taxes et impôts",OTHER:"Autre dépense"};
-const passiveTypeLabels: Record<string, string> = { ...expenseTypeLabels, RENT: "Location de local / entrepôt", EQUIPMENT_RENTAL: "Location de matériel", INTEREST: "Intérêts", INVESTMENT: "Investissement", OTHER: "Autre revenu" };
+const passiveTypeLabels: Record<string, string> = { RENT: "Location de local / entrepôt", EQUIPMENT_RENTAL: "Location de matériel", INTEREST: "Intérêts", INVESTMENT: "Investissement", OTHER: "Autre revenu" };
 const paymentLabels: Record<string, string> = { CASH: "Espèces", BANK_TRANSFER: "Virement bancaire", CHEQUE: "Chèque", OTHER: "Autre" };
 const expenseTypeLabelsAr: Record<string, string> = { ELECTRICITY: "الكهرباء", WAGES: "الأجور", MAINTENANCE: "الصيانة والإصلاح", FUEL: "الوقود", TRANSPORT: "النقل", SUPPLIES: "المستلزمات", RENT: "الكراء", INSURANCE: "التأمين", TAXES: "الضرائب والأداءات", OTHER: "مصاريف أخرى" };
-const passiveTypeLabelsAr: Record<string, string> = { ...expenseTypeLabelsAr, RENT: "كراء محل / مستودع", EQUIPMENT_RENTAL: "كراء المعدات", INTEREST: "فوائد", INVESTMENT: "استثمار", OTHER: "مدخول آخر" };
+const passiveTypeLabelsAr: Record<string, string> = { RENT: "كراء محل / مستودع", EQUIPMENT_RENTAL: "كراء المعدات", INTEREST: "فوائد", INVESTMENT: "استثمار", OTHER: "مدخول آخر" };
 const paymentLabelsAr: Record<string, string> = { CASH: "نقداً", BANK_TRANSFER: "تحويل بنكي", CHEQUE: "شيك", OTHER: "أخرى" };
 type Overview = {
   active_season: string;
@@ -148,14 +148,14 @@ export default function Comptabilite() {
     staleTime: 30_000,
   });
   const [passiveForm, setPassiveForm] = useState<PassiveIncomeForm>({
-    income_type: "ELECTRICITY", description: "", income_date: new Date().toISOString().slice(0, 10),
+    income_type: "RENT", description: "", income_date: new Date().toISOString().slice(0, 10),
     amount_tnd: "", payment_method: "CASH", notes: "",
   });
   const createPassiveIncome = useMutation({
     mutationFn: (payload: PassiveIncomeForm) => apiPost<PassiveIncome>("/accounting/passive-incomes", payload),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["accounting-passive-incomes"] });
-      setPassiveForm({ income_type: "ELECTRICITY", description: "", income_date: new Date().toISOString().slice(0, 10), amount_tnd: "", payment_method: "CASH", notes: "" });
+      setPassiveForm({ income_type: "RENT", description: "", income_date: new Date().toISOString().slice(0, 10), amount_tnd: "", payment_method: "CASH", notes: "" });
     },
   });
   const deletePassiveIncome = useMutation({
@@ -283,7 +283,7 @@ export default function Comptabilite() {
         <CardHeader><CardTitle className="flex items-center gap-2 text-sky-900"><TrendingUp className="size-5" /> {ar ? "المداخيل الأخرى" : "Revenus passifs"}</CardTitle><CardDescription>{ar ? "تسجيل المداخيل الإضافية للموسم الحالي" : "Enregistrement des revenus complémentaires de la saison active"}</CardDescription></CardHeader>
         <CardContent className="space-y-4 text-sm">
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className="space-y-1"><span className="font-medium">{ar ? "الفئة" : "Catégorie"}</span><select className="w-full rounded-lg border bg-white px-3 py-2" value={passiveForm.income_type} onChange={e=>setPassiveForm(v=>({...v,income_type:e.target.value}))}><option value="ELECTRICITY">{ar ? "الكهرباء" : "Électricité"}</option><option value="WAGES">{ar ? "الأجور" : "Salaires"}</option><option value="MAINTENANCE">{ar ? "الصيانة والإصلاح" : "Entretien et réparation"}</option><option value="FUEL">{ar ? "الوقود" : "Carburant"}</option><option value="TRANSPORT">{ar ? "النقل" : "Transport"}</option><option value="SUPPLIES">{ar ? "المستلزمات" : "Fournitures"}</option><option value="RENT">{ar ? "الكراء" : "Loyer"}</option><option value="INSURANCE">{ar ? "التأمين" : "Assurance"}</option><option value="TAXES">{ar ? "الضرائب والأداءات" : "Taxes et impôts"}</option><option value="OTHER">{ar ? "مصاريف أخرى" : "Autre dépense"}</option></select></label>
+            <label className="space-y-1"><span className="font-medium">{ar ? "نوع المدخول" : "Type de revenu"}</span><select className="w-full rounded-lg border bg-white px-3 py-2" value={passiveForm.income_type} onChange={e=>setPassiveForm(v=>({...v,income_type:e.target.value}))}><option value="RENT">{ar ? "كراء محل / مستودع" : "Location de local / entrepôt"}</option><option value="EQUIPMENT_RENTAL">{ar ? "كراء المعدات" : "Location de matériel"}</option><option value="INTEREST">{ar ? "فوائد" : "Intérêts"}</option><option value="INVESTMENT">{ar ? "استثمار" : "Investissement"}</option><option value="OTHER">{ar ? "مدخول آخر" : "Autre revenu"}</option></select></label>
             <label className="space-y-1"><span className="font-medium">{ar ? "التاريخ" : "Date"}</span><input type="date" required className="w-full rounded-lg border bg-white px-3 py-2" value={passiveForm.income_date} onChange={e=>setPassiveForm(v=>({...v,income_date:e.target.value}))}/></label>
             <label className="space-y-1 sm:col-span-2"><span className="font-medium">{ar ? "الوصف" : "Description"}</span><input required minLength={2} maxLength={180} className="w-full rounded-lg border bg-white px-3 py-2" placeholder={ar ? "مثال: كراء المستودع" : "Ex. Location du dépôt"} value={passiveForm.description} onChange={e=>setPassiveForm(v=>({...v,description:e.target.value}))}/></label>
             <label className="space-y-1"><span className="font-medium">{ar ? "المبلغ" : "Montant (TND)"}</span><input type="number" min="0.001" step="0.001" required className="w-full rounded-lg border bg-white px-3 py-2" placeholder="0.000" value={passiveForm.amount_tnd} onChange={e=>setPassiveForm(v=>({...v,amount_tnd:e.target.value}))}/></label>
@@ -294,7 +294,7 @@ export default function Comptabilite() {
           {createPassiveIncome.isError && <p className="text-red-700">{ar ? "خطأ:" : "Erreur :"} {createPassiveIncome.error.message}</p>}
           {passiveQuery.isError && <p className="text-red-700">{ar ? "تعذّر تحميل المداخيل الأخرى." : "Impossible de charger les revenus passifs."}</p>}
           <div className="overflow-x-auto rounded-lg border border-sky-200 bg-white"><table className="w-full min-w-[620px] text-sm">
-            <thead><tr className="border-b bg-sky-50 text-left text-xs"><th className="px-3 py-2">{ar ? "التاريخ" : "Date"}</th><th className="px-3 py-2">{ar ? "الفئة / الوصف" : "Catégorie / description"}</th><th className="px-3 py-2">{ar ? "الدفع" : "Paiement"}</th><th className="px-3 py-2 text-right">{ar ? "المبلغ" : "Montant"}</th><th className="px-3 py-2">{ar ? "إجراء" : "Action"}</th></tr></thead>
+            <thead><tr className="border-b bg-sky-50 text-left text-xs"><th className="px-3 py-2">{ar ? "التاريخ" : "Date"}</th><th className="px-3 py-2">{ar ? "النوع / الوصف" : "Type / description"}</th><th className="px-3 py-2">{ar ? "الدفع" : "Paiement"}</th><th className="px-3 py-2 text-right">{ar ? "المبلغ" : "Montant"}</th><th className="px-3 py-2">{ar ? "إجراء" : "Action"}</th></tr></thead>
             <tbody>{passiveIncomes.length===0 ? <tr><td colSpan={5} className="px-3 py-4 text-center text-stone-500">{passiveQuery.isPending ? "Chargement…" : (ar ? "لا توجد مداخيل أخرى مسجلة لهذا الموسم." : "Aucun revenu passif enregistré pour cette saison.")}</td></tr> : passiveIncomes.map(item=><tr key={item.id} className="border-b last:border-0"><td className="px-3 py-2">{item.income_date}</td><td className="px-3 py-2"><div className="font-medium">{(ar ? passiveTypeLabelsAr[item.income_type] : passiveTypeLabels[item.income_type]) || item.income_type}</div><div>{item.description}</div>{item.notes && <div className="text-xs text-stone-500">{item.notes}</div>}</td><td className="px-3 py-2">{(ar ? paymentLabelsAr[item.payment_method] : paymentLabels[item.payment_method]) || item.payment_method}</td><td className="px-3 py-2 text-right font-semibold">{fmt(item.amount_tnd)}</td><td className="px-3 py-2"><button type="button" title={ar ? "حذف" : "Supprimer"} disabled={deletePassiveIncome.isPending} onClick={()=>{if(window.confirm((ar ? "هل تريد حذف هذا المدخول؟" : "Supprimer ce revenu passif ?"))) deletePassiveIncome.mutate(item.id);}} className="rounded-md p-2 text-red-700 hover:bg-red-50"><Trash2 className="size-4"/></button></td></tr>)}</tbody>
           </table></div>
           {deletePassiveIncome.isError && <p className="text-red-700">{ar ? "فشل الحذف:" : "La suppression a échoué :"} {deletePassiveIncome.error.message}</p>}
