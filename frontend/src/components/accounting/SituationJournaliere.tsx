@@ -145,14 +145,13 @@ export default function SituationJournaliere() {
         <CardContent className="space-y-4">
           {[
             {title: ar ? "المداخيل والمقبوضات" : "Revenus et encaissements", items:[...revenues, ...receipts].sort((a,b)=>a.date.localeCompare(b.date)), color:"text-emerald-700", showType:true},
-            {title: ar ? "المصاريف" : "Dépenses", items:expenses, color:"text-rose-700", showType:false},
-            {title: ar ? "المدفوعات" : "Décaissements", items:disbursements, color:"text-orange-700", showType:false},
+            {title: ar ? "المصاريف والمدفوعات" : "Dépenses et décaissements", items:[...expenses, ...disbursements].sort((a,b)=>a.date.localeCompare(b.date)), color:"text-rose-700", showType:true},
           ].map(group => <section key={group.title}>
             <h3 className={`mb-2 font-semibold ${group.color}`}>{group.title}</h3>
             {group.items.length === 0 ? <p className="rounded-lg bg-stone-50 p-3 text-sm text-stone-500">{ar ? "لا توجد عمليات في هذا القسم." : "Aucune opération pour cette rubrique."}</p> :
               <div className="overflow-x-auto"><table className="w-full min-w-[620px] text-sm">
                 <thead><tr className="border-b text-left text-xs text-stone-500">{group.showType && <th className="px-2 py-2">{ar ? "النوع" : "Type"}</th>}<th className="px-2 py-2">{ar ? "المصدر" : "Origine"}</th><th className="px-2 py-2">{ar ? "التفاصيل" : "Détail"}</th><th className="px-2 py-2">{ar ? "المرجع" : "Référence"}</th><th className="px-2 py-2 text-right">{ar ? "المبلغ" : "Montant"}</th></tr></thead>
-                <tbody>{group.items.map((item,index)=><tr key={`${item.kind}-${item.reference}-${index}`} className="border-b last:border-0">{group.showType && <td className="px-2 py-2 font-medium">{item.kind === "revenue" ? (ar ? "مداخيل" : "Revenu") : (ar ? "مقبوضات" : "Encaissement")}</td>}<td className="px-2 py-2">{item.category}</td><td className="px-2 py-2">{item.label}{item.detail ? <span className="block text-xs text-stone-500">{item.detail}</span> : null}</td><td className="px-2 py-2">{item.reference}</td><td className="px-2 py-2 text-right font-semibold tabular-nums">{amount(item.amount)}</td></tr>)}</tbody>
+                <tbody>{group.items.map((item,index)=><tr key={`${item.kind}-${item.reference}-${index}`} className="border-b last:border-0">{group.showType && <td className="px-2 py-2 font-medium">{item.kind === "expense" ? (ar ? "مصروف" : "Dépense") : item.kind === "disbursement" ? (ar ? "مدفوعات" : "Décaissement") : item.kind === "revenue" ? (ar ? "مداخيل" : "Revenu") : (ar ? "مقبوضات" : "Encaissement")}</td>}<td className="px-2 py-2">{item.category}</td><td className="px-2 py-2">{item.label}{item.detail ? <span className="block text-xs text-stone-500">{item.detail}</span> : null}</td><td className="px-2 py-2">{item.reference}</td><td className="px-2 py-2 text-right font-semibold tabular-nums">{amount(item.amount)}</td></tr>)}</tbody>
               </table></div>}
           </section>)}
         </CardContent>
