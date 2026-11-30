@@ -45,8 +45,8 @@ const amount = (value: unknown) => {
   return fmtMoney(`${sign}${whole}.${fraction}`);
 };
 
-function SummaryCard({ title, value, caption, icon: Icon, tone }: {
-  title: string; value: string; caption: string; icon: typeof Wallet; tone: string;
+function SummaryCard({ title, value, caption, icon: Icon, tone, accent }: {
+  title: string; value: string; caption: string; icon: typeof Wallet; tone: string; accent: string;
 }) {
   return <Card className={tone}>
     <CardContent className="flex items-start justify-between gap-3 p-4">
@@ -108,13 +108,13 @@ export default function SituationJournaliere() {
         <p className="text-sm text-stone-600">{ar ? "الفترة:" : "Période :"} {startDate} → {endDate} · {ar ? "الموسم:" : "Saison :"} {data.season}</p>
       </div>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        <SummaryCard title={ar ? "إجمالي المداخيل" : "Total des revenus"} value={data.summary.total_revenue} caption={ar ? "فواتير الخدمات ومبيعات GS والمداخيل الأخرى" : "Factures de prestation, ventes GS et revenus passifs"} icon={TrendingUp} tone="border-emerald-200 bg-emerald-50/60" />
-        <SummaryCard title={ar ? "إجمالي المصاريف" : "Total des dépenses"} value={data.summary.total_expenses} caption={ar ? "مشتريات المزوّدين والحرفاء والمصاريف المسجلة" : "Achats fournisseurs et achats clients, plus dépenses enregistrées"} icon={TrendingDown} tone="border-rose-200 bg-rose-50/60" />
-        <SummaryCard title={ar ? "النتيجة الصافية" : "Résultat net"} value={data.summary.net_result} caption={ar ? "المداخيل ناقص المصاريف" : "Revenus moins dépenses"} icon={Wallet} tone="border-sky-200 bg-sky-50/60" />
-        <SummaryCard title={ar ? "المقبوضات" : "Encaissements"} value={data.summary.encaissements} caption={ar ? "الأموال المقبوضة فعلياً خلال الفترة" : "Argent réellement reçu pendant la période"} icon={Wallet} tone="border-violet-200 bg-violet-50/60" />
-        <SummaryCard title={ar ? "المدفوعات" : "Décaissements"} value={data.summary.decaissements} caption={ar ? "الدفعات المسجلة فعلياً خلال الفترة" : "Paiements réellement enregistrés pendant la période"} icon={Wallet} tone="border-orange-200 bg-orange-50/60" />
-        <SummaryCard title={ar ? "ديون الحرفاء — الرصيد الحالي" : "Créances clients — solde actuel"} value={data.summary.current_receivables} caption={ar ? "المبالغ المتبقية للاستخلاص من الفواتير" : "Soldes encore à recevoir sur les factures"} icon={TrendingUp} tone="border-amber-200 bg-amber-50/60" />
-        <SummaryCard title={ar ? "الديون — الرصيد الحالي" : "Dettes — solde actuel"} value={data.summary.current_payables} caption={ar ? "المبالغ المتبقية للمزوّدين والحرفاء" : "Soldes encore dus aux fournisseurs et aux clients"} icon={TrendingDown} tone="border-fuchsia-200 bg-fuchsia-50/60" />
+        <SummaryCard title={ar ? "إجمالي المداخيل" : "Total des revenus"} value={data.summary.total_revenue} caption={ar ? "فواتير الخدمات ومبيعات GS والمداخيل الأخرى" : "Factures de prestation, ventes GS et revenus passifs"} icon={TrendingUp} tone="border-emerald-300 bg-emerald-100" accent="text-emerald-800" />
+        <SummaryCard title={ar ? "إجمالي المصاريف" : "Total des dépenses"} value={data.summary.total_expenses} caption={ar ? "مشتريات المزوّدين والحرفاء والمصاريف المسجلة" : "Achats fournisseurs et achats clients, plus dépenses enregistrées"} icon={TrendingDown} tone="border-rose-300 bg-rose-100" accent="text-rose-800" />
+        <SummaryCard title={ar ? "النتيجة الصافية" : "Résultat net"} value={data.summary.net_result} caption={ar ? "المداخيل ناقص المصاريف" : "Revenus moins dépenses"} icon={Wallet} tone="border-sky-300 bg-sky-100" accent="text-sky-800" />
+        <SummaryCard title={ar ? "المقبوضات" : "Encaissements"} value={data.summary.encaissements} caption={ar ? "الأموال المقبوضة فعلياً خلال الفترة" : "Argent réellement reçu pendant la période"} icon={Wallet} tone="border-violet-300 bg-violet-100" accent="text-violet-800" />
+        <SummaryCard title={ar ? "المدفوعات" : "Décaissements"} value={data.summary.decaissements} caption={ar ? "الدفعات المسجلة فعلياً خلال الفترة" : "Paiements réellement enregistrés pendant la période"} icon={Wallet} tone="border-orange-300 bg-orange-100" accent="text-orange-800" />
+        <SummaryCard title={ar ? "ديون الحرفاء — الرصيد الحالي" : "Créances clients — solde actuel"} value={data.summary.current_receivables} caption={ar ? "المبالغ المتبقية للاستخلاص من الفواتير" : "Soldes encore à recevoir sur les factures"} icon={TrendingUp} tone="border-amber-300 bg-amber-100" accent="text-amber-800" />
+        <SummaryCard title={ar ? "الديون — الرصيد الحالي" : "Dettes — solde actuel"} value={data.summary.current_payables} caption={ar ? "المبالغ المتبقية للمزوّدين والحرفاء" : "Soldes encore dus aux fournisseurs et aux clients"} icon={TrendingDown} tone="border-fuchsia-300 bg-fuchsia-100" accent="text-fuchsia-800" />
       </div>
 
       {Number(data.summary.unallocated_legacy_receipts) > 0 && <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
