@@ -258,7 +258,7 @@ export default function Comptabilite() {
       <button type="button" onClick={()=>window.print()} className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800"><Printer className="size-4"/>{ar ? "تصدير PDF / طباعة" : "Exporter PDF"}</button>
       <p className="w-full text-xs text-stone-500">{ar ? "تُطبّق الفترة على الجداول والمؤشرات المالية والمداخيل والمصاريف." : "La période s’applique aux tableaux, indicateurs, revenus et dépenses."}</p>
     </div>
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4 print:hidden">
       <Metric title={ar ? "شراء الزيت من الحرفاء" : "Achats d’huile aux clients"} value={fmt(calculated.customerOilPurchaseTotal)} detail={ar ? "سندات BAH · معروضة بشكل منفصل عن مشتريات المزوّدين" : "Bons BAH · présentés séparément des achats fournisseurs"} icon={Package} tone="gold" />
       <Metric title={ar ? "ديون المزوّدين" : "Dettes fournisseurs"} value={fmt(calculated.supplierOutstanding)} detail={ar ? "الرصيد المتبقي للدفع للمزوّدين" : "Solde restant à payer aux fournisseurs"} icon={AlertTriangle} tone="orange" />
       <Metric title={ar ? "مشتريات الزيتون من المزوّدين" : "Achats d’olives fournisseurs"} value={fmt(calculated.stockPurchases)} detail={ar ? "إجمالي المشتريات المصادق عليها · GS" : "Montant total des achats approuvés · GS"} icon={Package} tone="gold" />
@@ -268,6 +268,27 @@ export default function Comptabilite() {
       <Metric title={ar ? "مداخيل الخدمات" : "Revenus de prestation"} value={fmt(calculated.serviceRevenue)} detail={ar ? "المبالغ المقبوضة فعلياً مقابل الخدمات · الموسم الحالي" : "Montants réellement encaissés sur les prestations · saison active"} icon={TrendingUp} tone="olive" />
       <Metric title={ar ? "مقبوضات الحرفاء" : "Encaissements clients"} value={fmt(calculated.serviceCollected + calculated.gsCollected)} detail={ar ? "الدفعات المستلمة على الفواتير · الموسم الحالي" : "Règlements cumulés sur factures · saison active"} icon={Wallet} tone="violet" />
       <Metric title={ar ? "دفعات مشتريات الحرفاء" : "Paiements achats clients"} value={fmt(calculated.olivePaid + calculated.oilPaid)} detail={ar ? "دفعات RPA مقابل الزيت والزيتون · الموسم الحالي" : "Paiements RPA pour huile et olives · saison active"} icon={Wallet} tone="rose" />
+    </div>
+
+    <div className="hidden print:block mb-4">
+      <table className="w-full border-collapse text-sm accounting-summary-table">
+        <thead><tr className="border-b-2 border-stone-500 text-left">
+          <th className="px-3 py-2">{ar ? "المؤشر" : "Indicateur"}</th>
+          <th className="px-3 py-2">{ar ? "التفاصيل" : "Détail"}</th>
+          <th className="px-3 py-2 text-right">{ar ? "المبلغ (TND)" : "Montant (TND)"}</th>
+        </tr></thead>
+        <tbody>
+          <tr className="border-b"><td className="px-3 py-2">{ar ? "شراء الزيت من الحرفاء" : "Achats d’huile aux clients"}</td><td className="px-3 py-2">{ar ? "سندات BAH" : "Bons BAH"}</td><td className="px-3 py-2 text-right font-semibold">{fmt(calculated.customerOilPurchaseTotal)}</td></tr>
+          <tr className="border-b"><td className="px-3 py-2">{ar ? "ديون المزوّدين" : "Dettes fournisseurs"}</td><td className="px-3 py-2">{ar ? "الرصيد المتبقي للدفع" : "Solde restant à payer"}</td><td className="px-3 py-2 text-right font-semibold">{fmt(calculated.supplierOutstanding)}</td></tr>
+          <tr className="border-b"><td className="px-3 py-2">{ar ? "مشتريات الزيتون من المزوّدين" : "Achats d’olives fournisseurs"}</td><td className="px-3 py-2">{ar ? "المشتريات المصادق عليها · GS" : "Achats approuvés · GS"}</td><td className="px-3 py-2 text-right font-semibold">{fmt(calculated.stockPurchases)}</td></tr>
+          <tr className="border-b"><td className="px-3 py-2">{ar ? "دفعات المزوّدين" : "Paiements fournisseurs"}</td><td className="px-3 py-2">{ar ? "المبالغ المدفوعة فعلياً" : "Sommes réellement réglées"}</td><td className="px-3 py-2 text-right font-semibold">{fmt(calculated.supplierPaid)}</td></tr>
+          <tr className="border-b"><td className="px-3 py-2">{ar ? "شراء الزيتون من الحرفاء" : "Achats d’olives aux clients"}</td><td className="px-3 py-2">{ar ? "سندات BAH" : "Bons BAH"}</td><td className="px-3 py-2 text-right font-semibold">{fmt(calculated.customerOlivePurchaseTotal)}</td></tr>
+          <tr className="border-b"><td className="px-3 py-2">{ar ? "مبيعات الزيت GS" : "Ventes d’huile GS"}</td><td className="px-3 py-2">{ar ? "المبالغ المقبوضة فعلياً" : "Montants réellement encaissés"}</td><td className="px-3 py-2 text-right font-semibold">{fmt(calculated.salesRevenue)}</td></tr>
+          <tr className="border-b"><td className="px-3 py-2">{ar ? "مداخيل الخدمات" : "Revenus de prestation"}</td><td className="px-3 py-2">{ar ? "المبالغ المقبوضة فعلياً" : "Montants réellement encaissés"}</td><td className="px-3 py-2 text-right font-semibold">{fmt(calculated.serviceRevenue)}</td></tr>
+          <tr className="border-b"><td className="px-3 py-2">{ar ? "مقبوضات الحرفاء" : "Encaissements clients"}</td><td className="px-3 py-2">{ar ? "مجموع دفعات الفواتير" : "Règlements cumulés sur factures"}</td><td className="px-3 py-2 text-right font-semibold">{fmt(calculated.serviceCollected + calculated.gsCollected)}</td></tr>
+          <tr className="border-b"><td className="px-3 py-2">{ar ? "دفعات مشتريات الحرفاء" : "Paiements achats clients"}</td><td className="px-3 py-2">{ar ? "دفعات RPA للزيت والزيتون" : "Paiements RPA pour huile et olives"}</td><td className="px-3 py-2 text-right font-semibold">{fmt(calculated.olivePaid + calculated.oilPaid)}</td></tr>
+        </tbody>
+      </table>
     </div>
 
     <div className="grid gap-4 lg:grid-cols-2">
