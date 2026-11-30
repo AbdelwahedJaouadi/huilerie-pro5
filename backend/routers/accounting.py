@@ -683,6 +683,50 @@ async def preview_bank_statement(
     }
 
 
+async def _auto_reconcile_outgoing_supplier_cheques(season_code: str, actor_user_id: str) -> int:
+    """Idempotently align legacy supplier-cheque movements with the payment rule."""
+    query = {
+        "season_code": season_code,
+        "source_type": "GS_SUPPLIER_PAYMENT",
+        "direction": "OUT",
+        "payment_method": "CHEQUE",
+        "account_type": "BANK",
+        "settlement_status": "PENDING_CHEQUE_CLEARANCE",
+    }
+    pending = await db.accounting_treasury_movements.find(query, {"_id": 0}).to_list(None)
+    reconciled = 0
+    now = datetime.now(timezone.utc)
+    for movement in pending:
+        update = await db.accounting_treasury_movements.update_one(
+            {**query, "id": movement["id"]},
+            {"$set": {
+                "settlement_status": "CHEQUE_CLEARED",
+                "reconciliation_status": "RECONCILED",
+                "supplier_cheque_auto_reconciled_at": now,
+                "supplier_cheque_auto_reconciled_by": actor_user_id,
+            }},
+        )
+        if update.matched_count != 1:
+            continue
+        await db.accounting_treasury_movement_events.insert_one({
+            "id": str(uuid4()), "movement_id": movement["id"],
+            "source_type": movement.get("source_type"), "source_id": movement.get("source_id"),
+            "account_id": movement.get("account_id"),
+            "action": "SUPPLIER_CHEQUE_AUTO_RECONCILED",
+            "actor_user_id": actor_user_id, "created_at": now,
+            "details": {
+                "direction": "OUT", "payment_method": "CHEQUE",
+                "previous_settlement_status": "PENDING_CHEQUE_CLEARANCE",
+                "new_settlement_status": "CHEQUE_CLEARED",
+                "previous_reconciliation_status": movement.get("reconciliation_status"),
+                "new_reconciliation_status": "RECONCILED",
+                "reason": "Supplier cheque is treated as paid when registered.",
+            },
+        })
+        reconciled += 1
+    return reconciled
+
+
 @router.get("/treasury/movements")
 async def list_treasury_movements(
     account_id: str | None = None,
@@ -694,7 +738,7 @@ async def list_treasury_movements(
     end_date: str | None = None,
     limit: int = 50,
     offset: int = 0,
-    _: dict = Depends(require_admin),
+    user: dict = Depends(require_admin),
 ):
     """Read-only, active-season movement register; no running or closing balances."""
     if isinstance(limit, bool) or limit < 1 or limit > 200:
@@ -703,6 +747,7 @@ async def list_treasury_movements(
         raise HTTPException(status_code=422, detail="offset doit être compris entre 0 et 50000.")
     season = await active_season()
     season_code = season_prefix(season)
+    await _auto_reconcile_outgoing_supplier_cheques(season_code, _treasury_actor(user))
     try:
         match = build_movement_register_filter(
             season_code=season_code, account_id=account_id, direction=direction,
@@ -755,12 +800,13 @@ async def confirm_treasury_cheque_encashment(
 
 
 @router.get("/treasury/movement-preview")
-async def treasury_movement_preview(limit: int = 100, _: dict = Depends(require_admin)):
+async def treasury_movement_preview(limit: int = 100, user: dict = Depends(require_admin)):
     """Read-only proposals from mapped GS payment documents; never posts money movements."""
     if isinstance(limit, bool) or limit < 1 or limit > 200:
         raise HTTPException(status_code=422, detail="limit doit être compris entre 1 et 200.")
     season = await active_season()
     season_code = season_prefix(season)
+    await _auto_reconcile_outgoing_supplier_cheques(season_code, _treasury_actor(user))
     sale_payments, supplier_payments, reversals, accounts = await asyncio.gather(
         db.commercial_sale_payments.find({"season_code": season_code}, {"_id": 0})
         .sort([("payment_date", -1), ("id", 1)]).to_list(limit + 1),
