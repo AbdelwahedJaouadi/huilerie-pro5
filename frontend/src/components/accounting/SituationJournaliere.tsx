@@ -46,7 +46,7 @@ const amount = (value: unknown) => {
   return fmtMoney(`${sign}${whole}.${fraction}`);
 };
 const toMillis = (value: unknown) => {
-  const match = String(value ?? "0").trim().match(/^([+-]?)(\\d+)(?:\\.(\\d+))?$/);
+  const match = String(value ?? "0").trim().match(/^([+-]?)(\d+)(?:\.(\d+))?$/);
   if (!match) return 0n;
   const whole = BigInt(match[2]);
   const fraction = BigInt((match[3] || "").padEnd(3, "0").slice(0, 3));
