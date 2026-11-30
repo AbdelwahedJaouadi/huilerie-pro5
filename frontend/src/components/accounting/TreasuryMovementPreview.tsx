@@ -72,8 +72,8 @@ export default function TreasuryMovementPreview() {
   return <div className="space-y-4" data-testid="treasury-movement-preview">
     <div className="flex items-start gap-3 rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-950">
       <ShieldCheck className="mt-0.5 size-5 shrink-0"/>
-      <div><strong>{ar?"المعاينة لا تُنشئ الحركات تلقائياً — التسجيل يحتاج تأكيداً":"L’aperçu ne crée aucun mouvement automatiquement — confirmation requise"}</strong>
-      <p className="mt-1">{ar?"تسجيل الحركة يتطلب تأكيداً صريحاً من المدير لكل دفعة. لا يتغير رصيد الحساب ولا الفاتورة ولا الدين، ولا يتم تنفيذ تحويل بنكي. التحويلات والشيكات تبقى معلّقة إلى حين إثبات التسوية.":"Chaque mouvement exige une confirmation explicite de l’administrateur. Aucun solde, facture ou dette n’est modifié et aucun virement bancaire n’est exécuté. Les virements et chèques restent en attente de preuve de compensation."}</p></div>
+      <div><strong>{ar?"تُسجَّل الدفعات النقدية المؤهلة تلقائياً عند تسجيلها في مصدرها. الشيكات والتحويلات تبقى بانتظار التسوية البنكية":"Les paiements en espèces éligibles sont enregistrés automatiquement avec leur opération source. Les chèques et virements restent en attente de compensation bancaire"}</strong>
+      <p className="mt-1">{ar?"يُنشأ قيد الخزينة تلقائياً للدفعة النقدية المرتبطة بحساب صندوق صحيح، مع منع تكرار القيد لنفس الدفعة. أما الشيك والتحويل فيبقيان بحالة انتظار التسوية ولا يُعدّان نقداً متاحاً في الصندوق.":"Le mouvement de trésorerie est créé automatiquement pour tout paiement en espèces lié à un compte de caisse valide, sans doublon pour une même opération. Les chèques et virements restent en attente de compensation et ne sont pas considérés comme des espèces disponibles."}</p></div>
     </div>
     <div className="grid gap-3 sm:grid-cols-3">
       <Card><CardContent className="p-4"><p className="text-sm text-stone-500">{ar?"المقترحات":"Propositions"}</p><p className="text-2xl font-bold">{data.summary.candidate_count}</p></CardContent></Card>
