@@ -274,6 +274,16 @@ export default function Commercial({ embeddedStockView }: { embeddedStockView?: 
   const [purchaseSupplierId, setPurchaseSupplierId] = useState("");
   const [editingPurchase, setEditingPurchase] = useState<AnyRecord | null>(null);
   const [selectedPurchaseReceipt, setSelectedPurchaseReceipt] = useState<AnyRecord | null>(null);
+  const [autoPrintSelectedPurchaseReceipt, setAutoPrintSelectedPurchaseReceipt] = useState(false);
+
+  useEffect(() => {
+    if (!autoPrintSelectedPurchaseReceipt || !selectedPurchaseReceipt) return;
+    const timer = window.setTimeout(() => {
+      window.print();
+      setAutoPrintSelectedPurchaseReceipt(false);
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [autoPrintSelectedPurchaseReceipt, selectedPurchaseReceipt]);
   const [chargementSearch, setChargementSearch] = useState("");
   const [chargementFilter, setChargementFilter] = useState("ALL");
   const [purchaseDate, setPurchaseDate] = useState(new Date().toISOString().slice(0, 10));
@@ -2934,7 +2944,7 @@ export default function Commercial({ embeddedStockView }: { embeddedStockView?: 
             <TableCell>{number(purchase.total_quantity_kg)} kg</TableCell>
             <TableCell>{money(purchase.total_amount_dt)}</TableCell>
             <TableCell>{purchase.status === "APPROVED" ? l.approved : purchase.status === "CANCELLED" ? (lang === "ar" ? "ملغى" : "Annulé") : l.draft}</TableCell>
-            <TableCell>{purchase.status === "DRAFT" ? <div className="flex flex-wrap gap-2">{isAdmin && <Button size="sm" disabled={approvePurchase.isPending || !receivingLocationId} onClick={() => approvePurchase.mutate(purchase)}>{l.approve}</Button>}{canDeleteRecords && <Button size="sm" variant="destructive" disabled={cancelPurchase.isPending} onClick={() => { if (!window.confirm(lang === "ar" ? "سيتم إلغاء مسودة الشراء مع الاحتفاظ بها في سجل التدقيق. هل تؤكد؟" : "Annuler ce brouillon en conservant sa trace d’audit ?")) return; const reason = window.prompt(lang === "ar" ? "سبب الإلغاء (5 أحرف على الأقل):" : "Motif de l’annulation (5 caractères minimum) :"); if (reason && reason.trim().length >= 5) cancelPurchase.mutate({ purchase, reason: reason.trim() }); }}>{lang === "ar" ? "إلغاء" : "Annuler"}</Button>}</div> : purchase.status === "APPROVED" ? <Button size="sm" variant="outline" onClick={() => setSelectedPurchaseReceipt(purchase)}><Printer className="mr-1 size-4" />{lang === "ar" ? "طباعة / إعادة الطباعة" : "Imprimer / Réimprimer"}</Button> : "—"}</TableCell>
+            <TableCell>{purchase.status === "DRAFT" ? <div className="flex flex-wrap gap-2">{isAdmin && <Button size="sm" disabled={approvePurchase.isPending || !receivingLocationId} onClick={() => approvePurchase.mutate(purchase)}>{l.approve}</Button>}{canDeleteRecords && <Button size="sm" variant="destructive" disabled={cancelPurchase.isPending} onClick={() => { if (!window.confirm(lang === "ar" ? "سيتم إلغاء مسودة الشراء مع الاحتفاظ بها في سجل التدقيق. هل تؤكد؟" : "Annuler ce brouillon en conservant sa trace d’audit ?")) return; const reason = window.prompt(lang === "ar" ? "سبب الإلغاء (5 أحرف على الأقل):" : "Motif de l’annulation (5 caractères minimum) :"); if (reason && reason.trim().length >= 5) cancelPurchase.mutate({ purchase, reason: reason.trim() }); }}>{lang === "ar" ? "إلغاء" : "Annuler"}</Button>}</div> : purchase.status === "APPROVED" ? <Button size="sm" variant="outline" onClick={() => { setSelectedPurchaseReceipt(purchase); setAutoPrintSelectedPurchaseReceipt(true); }}><Printer className="mr-1 size-4" />{lang === "ar" ? "طباعة / إعادة الطباعة" : "Imprimer / Réimprimer"}</Button> : "—"}</TableCell>
           </TableRow>)}
           {(oilPurchases.data ?? []).filter((customerPurchase) => customerPurchase.product_kind === "OLIVE").map((customerPurchase) => {
             const originalQuantity = Number(customerPurchase.quantity_kg ?? 0);
