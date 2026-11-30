@@ -19,10 +19,10 @@ type AccountingExpense = { id:string; expense_type:string; description:string; e
 type ExpenseForm = Omit<AccountingExpense,"id"|"notes"> & {notes:string};
 type AccountingInvestment = { id:string; investment_type:string; description:string; investment_date:string; amount_tnd:string; payment_method:string; supplier?:string; notes?:string };
 const expenseTypeLabels: Record<string,string> = {ELECTRICITY:"Électricité",WAGES:"Salaires",MAINTENANCE:"Entretien et réparation",FUEL:"Carburant",TRANSPORT:"Transport",SUPPLIES:"Fournitures",RENT:"Loyer",INSURANCE:"Assurance",TAXES:"Taxes et impôts",OTHER:"Autre dépense"};
-const passiveTypeLabels: Record<string, string> = { RENT: "Location de local / entrepôt", EQUIPMENT_RENTAL: "Location de matériel", INTEREST: "Intérêts", INVESTMENT: "Investissement", OTHER: "Autre revenu" };
+const passiveTypeLabels: Record<string, string> = { ...expenseTypeLabels, RENT: "Location de local / entrepôt", EQUIPMENT_RENTAL: "Location de matériel", INTEREST: "Intérêts", INVESTMENT: "Investissement", OTHER: "Autre revenu" };
 const paymentLabels: Record<string, string> = { CASH: "Espèces", BANK_TRANSFER: "Virement bancaire", CHEQUE: "Chèque", OTHER: "Autre" };
 const expenseTypeLabelsAr: Record<string, string> = { ELECTRICITY: "الكهرباء", WAGES: "الأجور", MAINTENANCE: "الصيانة والإصلاح", FUEL: "الوقود", TRANSPORT: "النقل", SUPPLIES: "المستلزمات", RENT: "الكراء", INSURANCE: "التأمين", TAXES: "الضرائب والأداءات", OTHER: "مصاريف أخرى" };
-const passiveTypeLabelsAr: Record<string, string> = { RENT: "كراء محل / مستودع", EQUIPMENT_RENTAL: "كراء المعدات", INTEREST: "فوائد", INVESTMENT: "استثمار", OTHER: "مدخول آخر" };
+const passiveTypeLabelsAr: Record<string, string> = { ...expenseTypeLabelsAr, RENT: "كراء محل / مستودع", EQUIPMENT_RENTAL: "كراء المعدات", INTEREST: "فوائد", INVESTMENT: "استثمار", OTHER: "مدخول آخر" };
 const paymentLabelsAr: Record<string, string> = { CASH: "نقداً", BANK_TRANSFER: "تحويل بنكي", CHEQUE: "شيك", OTHER: "أخرى" };
 type Overview = {
   active_season: string;
