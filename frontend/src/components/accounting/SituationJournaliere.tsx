@@ -45,6 +45,42 @@ const amount = (value: unknown) => {
   const fraction = (match[3] || "").padEnd(3, "0").slice(0, 3);
   return fmtMoney(`${sign}${whole}.${fraction}`);
 };
+const toMillis = (value: unknown) => {
+  const match = String(value ?? "0").trim().match(/^([+-]?)(\\d+)(?:\\.(\\d+))?$/);
+  if (!match) return 0n;
+  const whole = BigInt(match[2]);
+  const fraction = BigInt((match[3] || "").padEnd(3, "0").slice(0, 3));
+  return (match[1] === "-" ? -1n : 1n) * (whole * 1000n + fraction);
+};
+const fromMillis = (value: bigint) => {
+  const sign = value < 0n ? "-" : "";
+  const abs = value < 0n ? -value : value;
+  return `${sign}${abs / 1000n}.${String(abs % 1000n).padStart(3, "0")}`;
+};
+type CombinedLine = { reference: string; category: string; label: string; dates: string[]; revenue: bigint; receipt: bigint; expense: bigint; disbursement: bigint };
+const combineByReference = (primary: DailyEvent[], secondary: DailyEvent[], primaryKind: "revenue" | "expense") => {
+  const lines = new Map<string, CombinedLine>();
+  const add = (event: DailyEvent, side: "primary" | "secondary") => {
+    const reference = event.reference?.trim() || "";
+    const key = reference ? `ref:${reference}` : `event:${event.date}:${event.category}:${event.label}:${event.kind}`;
+    let line = lines.get(key);
+    if (!line) {
+      line = { reference: reference || "—", category: event.category || "—", label: event.label || "—", dates: [], revenue: 0n, receipt: 0n, expense: 0n, disbursement: 0n };
+      lines.set(key, line);
+    }
+    if (event.date && !line.dates.includes(event.date)) line.dates.push(event.date);
+    if (event.detail && !line.label.includes(event.detail)) line.label = `${line.label} · ${event.detail}`;
+    const value = toMillis(event.amount);
+    if (primaryKind === "revenue") {
+      if (side === "primary") line.revenue += value; else line.receipt += value;
+    } else {
+      if (side === "primary") line.expense += value; else line.disbursement += value;
+    }
+  };
+  primary.forEach(event => add(event, "primary"));
+  secondary.forEach(event => add(event, "secondary"));
+  return [...lines.values()].sort((a,b)=>(a.dates[0] || "").localeCompare(b.dates[0] || ""));
+};
 
 function SummaryCard({ title, value, caption, icon: Icon, tone }: {
   title: string; value: string; caption: string; icon: typeof Wallet; tone: Tone;
@@ -144,14 +180,16 @@ export default function SituationJournaliere() {
         <CardHeader><CardTitle>{ar ? "العمليات من" : "Opérations du"} {startDate} {ar ? "إلى" : "au"} {endDate}</CardTitle><CardDescription>{ar ? "جميع العمليات المسجلة بين هذين التاريخين. تُحتسب الفواتير ضمن المداخيل والمصاريف المحاسبية، وتُعرض الدفعات بشكل منفصل ضمن حركة الخزينة." : "Toutes les opérations enregistrées entre ces deux dates. Les factures constituent les revenus/dépenses comptables; les règlements sont affichés séparément dans la trésorerie."}</CardDescription></CardHeader>
         <CardContent className="space-y-4">
           {[
-            {title: ar ? "المداخيل والمقبوضات" : "Revenus et encaissements", items:[...revenues, ...receipts].sort((a,b)=>a.date.localeCompare(b.date)), color:"text-emerald-700", showType:true},
-            {title: ar ? "المصاريف والمدفوعات" : "Dépenses et décaissements", items:[...expenses, ...disbursements].sort((a,b)=>a.date.localeCompare(b.date)), color:"text-rose-700", showType:true},
+            {title: ar ? "المداخيل والمقبوضات" : "Revenus et encaissements", rows:combineByReference(revenues, receipts, "revenue"), color:"text-emerald-700", left: ar ? "المداخيل" : "Revenu", right: ar ? "المقبوض" : "Encaissé", leftKey:"revenue" as const, rightKey:"receipt" as const},
+            {title: ar ? "المصاريف والمدفوعات" : "Dépenses et décaissements", rows:combineByReference(expenses, disbursements, "expense"), color:"text-rose-700", left: ar ? "المصاريف" : "Dépense", right: ar ? "المدفوع" : "Payé", leftKey:"expense" as const, rightKey:"disbursement" as const},
           ].map(group => <section key={group.title}>
             <h3 className={`mb-2 font-semibold ${group.color}`}>{group.title}</h3>
-            {group.items.length === 0 ? <p className="rounded-lg bg-stone-50 p-3 text-sm text-stone-500">{ar ? "لا توجد عمليات في هذا القسم." : "Aucune opération pour cette rubrique."}</p> :
-              <div className="overflow-x-auto"><table className="w-full min-w-[620px] text-sm">
-                <thead><tr className="border-b text-left text-xs text-stone-500">{group.showType && <th className="px-2 py-2">{ar ? "النوع" : "Type"}</th>}<th className="px-2 py-2">{ar ? "المصدر" : "Origine"}</th><th className="px-2 py-2">{ar ? "التفاصيل" : "Détail"}</th><th className="px-2 py-2">{ar ? "المرجع" : "Référence"}</th><th className="px-2 py-2 text-right">{ar ? "المبلغ" : "Montant"}</th></tr></thead>
-                <tbody>{group.items.map((item,index)=><tr key={`${item.kind}-${item.reference}-${index}`} className="border-b last:border-0">{group.showType && <td className="px-2 py-2 font-medium">{item.kind === "expense" ? (ar ? "مصروف" : "Dépense") : item.kind === "disbursement" ? (ar ? "مدفوعات" : "Décaissement") : item.kind === "revenue" ? (ar ? "مداخيل" : "Revenu") : (ar ? "مقبوضات" : "Encaissement")}</td>}<td className="px-2 py-2">{item.category}</td><td className="px-2 py-2">{item.label}{item.detail ? <span className="block text-xs text-stone-500">{item.detail}</span> : null}</td><td className="px-2 py-2">{item.reference}</td><td className="px-2 py-2 text-right font-semibold tabular-nums">{amount(item.amount)}</td></tr>)}</tbody>
+            {group.rows.length === 0 ? <p className="rounded-lg bg-stone-50 p-3 text-sm text-stone-500">{ar ? "لا توجد عمليات في هذا القسم." : "Aucune opération pour cette rubrique."}</p> :
+              <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-sm">
+                <thead><tr className="border-b text-left text-xs text-stone-500"><th className="px-2 py-2">{ar ? "التاريخ" : "Date"}</th><th className="px-2 py-2">{ar ? "العملية" : "Opération"}</th><th className="px-2 py-2">{ar ? "المرجع" : "Référence"}</th><th className="px-2 py-2 text-right">{group.left}</th><th className="px-2 py-2 text-right">{group.right}</th></tr></thead>
+                <tbody>{group.rows.map((line,index)=><tr key={`${line.reference}-${index}`} className="border-b last:border-0"><td className="px-2 py-2 whitespace-nowrap">{line.dates.join(" / ") || "—"}</td><td className="px-2 py-2">{line.category}<span className="block text-xs text-stone-500">{line.label}</span></td><td className="px-2 py-2">{line.reference}</td><td className="px-2 py-2 text-right tabular-nums">{amount(fromMillis(line[group.leftKey]))}</td><td className="px-2 py-2 text-right font-semibold tabular-nums">{amount(fromMillis(line[group.rightKey]))}</td></tr>)}
+                <tr className="border-t-2 font-bold"><td className="px-2 py-2" colSpan={3}>{ar ? "المجموع" : "Total"}</td><td className="px-2 py-2 text-right tabular-nums">{amount(fromMillis(group.rows.reduce((sum,line)=>sum+line[group.leftKey],0n)))}</td><td className="px-2 py-2 text-right tabular-nums">{amount(fromMillis(group.rows.reduce((sum,line)=>sum+line[group.rightKey],0n)))}</td></tr>
+                </tbody>
               </table></div>}
           </section>)}
         </CardContent>
