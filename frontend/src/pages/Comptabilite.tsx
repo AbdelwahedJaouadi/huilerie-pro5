@@ -279,7 +279,7 @@ export default function Comptabilite() {
           <div className="mt-2 flex justify-between border-t border-emerald-200 pt-3 text-base font-bold text-emerald-900"><span>{ar ? "الإجمالي" : "Total"}</span><span>{fmt(calculated.serviceRevenue + calculated.salesRevenue)}</span></div>
         </CardContent>
       </Card>
-      <Card className="border-sky-200 bg-sky-50/40">
+      <Card className="hidden border-sky-200 bg-sky-50/40">
         <CardHeader><CardTitle className="flex items-center gap-2 text-sky-900"><TrendingUp className="size-5" /> {ar ? "المداخيل الأخرى" : "Revenus passifs"}</CardTitle><CardDescription>{ar ? "تسجيل المداخيل الإضافية للموسم الحالي" : "Enregistrement des revenus complémentaires de la saison active"}</CardDescription></CardHeader>
         <CardContent className="space-y-4 text-sm">
           <div className="grid gap-3 sm:grid-cols-2">
