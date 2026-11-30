@@ -496,8 +496,54 @@ function FullResetPanel() {
     commercial_quality_releases: ar ? "قرارات تحرير الجودة" : "Décisions qualité",
     commercial_pump_runtime: ar ? "حالة المضخات المؤقتة" : "État temporaire des pompes",
     commercial_audit_events: ar ? "سجل التدقيق GS" : "Journal d’audit GS",
+    accounting_treasury_movements: ar ? "حركات الخزينة" : "Mouvements de trésorerie",
+    accounting_treasury_movement_events: ar ? "أحداث حركات الخزينة" : "Historique des mouvements de trésorerie",
+    accounting_treasury_accounts: ar ? "تعريفات الصندوق والبنوك" : "Comptes de caisse et banques",
+    accounting_treasury_account_events: ar ? "سجل تغييرات حسابات الخزينة" : "Historique des comptes de trésorerie",
+    commercial_supplier_olive_purchase_payments: ar ? "دفعات شراء الزيتون من المزوّدين" : "Paiements des achats d’olives fournisseurs",
+    workforce_worker_payments: ar ? "دفعات ورواتب العمال" : "Paiements et salaires des employés",
+    workforce_worker_payroll_periods: ar ? "فترات الرواتب" : "Périodes de paie",
+    commercial_direct_load_purchases: ar ? "شراءات مباشرة مرتبطة بالحمولات" : "Achats directs liés aux chargements",
+    load_intake_idempotency: ar ? "سجلات منع تكرار التحميل" : "Clés anti-doublon des chargements",
+    commercial_olive_reception_idempotency: ar ? "سجلات منع تكرار استقبال الزيتون" : "Clés anti-doublon des réceptions d’olives",
+    backup_numeric_policy_20261110_invoices: ar ? "نسخ الفواتير التشغيلية" : "Archives opérationnelles des factures",
+    backup_numeric_policy_20261110_loads: ar ? "نسخ التحميلات التشغيلية" : "Archives opérationnelles des chargements",
   };
   const collections = Object.keys(preview.data?.collections ?? {});
+  const resetGroups = [
+    {
+      id: "invoices-payments",
+      title: ar ? "الفواتير والدفوعات" : "Factures et paiements",
+      keys: ["invoices", "commercial_sales_invoices", "commercial_sale_payments", "commercial_oil_purchase_payments", "commercial_supplier_olive_purchase_payments", "workforce_worker_payments", "workforce_worker_payroll_periods", "commercial_payment_reversals", "commercial_credit_notes", "commercial_buyer_credit_ledger", "commercial_buyer_credit_applications"],
+    },
+    {
+      id: "purchases-sales",
+      title: ar ? "شراء الزيتون والزيت والمبيعات" : "Achats d’olives, d’huile et ventes",
+      keys: ["commercial_olive_purchases", "commercial_oil_purchase_documents", "commercial_sales", "commercial_direct_load_purchases", "commercial_sale_returns", "commercial_sale_return_rejections", "commercial_buyer_return_rejections", "commercial_customer_custody_receipts", "commercial_customer_custody_releases"],
+    },
+    {
+      id: "treasury-movements",
+      title: ar ? "حركات الخزينة والصندوق والبنوك" : "Mouvements de trésorerie, caisse et banques",
+      keys: ["accounting_treasury_movements", "accounting_treasury_movement_events"],
+    },
+    {
+      id: "treasury-accounts",
+      title: ar ? "تعريفات حسابات الخزينة والبنوك نفسها" : "Définitions des comptes de trésorerie et banques",
+      keys: ["accounting_treasury_accounts", "accounting_treasury_account_events"],
+    },
+    {
+      id: "production-stock",
+      title: ar ? "الإنتاج والعصر والمخزون والتحويلات" : "Production, trituration, stocks et transferts",
+      keys: ["loads", "lab", "commercial_production_runs", "commercial_lots", "commercial_stock_movements", "commercial_stock_balances", "commercial_internal_movements", "commercial_quality_assessments", "commercial_preproduction_samples", "commercial_quality_releases", "commercial_pump_runtime"],
+    },
+    {
+      id: "related-records",
+      title: ar ? "سجلات العمليات المرتبطة" : "Registres liés aux opérations",
+      keys: ["load_intake_idempotency", "commercial_olive_reception_idempotency", "commercial_audit_events", "sms_log", "commercial_quality_assessments", "commercial_payment_reversals", "backup_numeric_policy_20261110_invoices", "backup_numeric_policy_20261110_loads"],
+    },
+  ].map((group) => ({ ...group, keys: group.keys.filter((key) => collections.includes(key)) }));
+  const groupedKeys = new Set(resetGroups.flatMap((group) => group.keys));
+  const otherKeys = collections.filter((key) => !groupedKeys.has(key));
   const selectedCount = selectedCollections.length;
   const allSelected = collections.length > 0 && collections.every((key) => selectedCollections.includes(key));
   const selectedTotal = selectedCollections.reduce((sum, key) => sum + (preview.data?.collections?.[key] ?? 0), 0);
@@ -548,16 +594,36 @@ function FullResetPanel() {
         </div>
         {preview.isLoading ? <p className="text-sm text-stone-500">{ar ? "جارٍ حساب السجلات..." : "Calcul des documents…"}</p> :
           preview.isError ? <p className="text-sm text-red-700">{ar ? "تعذر تحميل المعاينة." : "Impossible de charger l’aperçu."}</p> :
-          <div className="grid gap-2 sm:grid-cols-2">
-            {collections.map((key) => {
-              const checked = selectedCollections.includes(key);
-              const count = preview.data?.collections[key] ?? 0;
-              return <label key={key} className={cn("flex cursor-pointer items-center justify-between gap-3 rounded-lg border px-3 py-2 text-sm transition-colors", checked ? "border-red-200 bg-red-50" : "border-stone-200 bg-stone-50")}>
-                <span className="flex min-w-0 items-center gap-3"><input type="checkbox" checked={checked} onChange={(e) => toggleCollection(key, e.target.checked)} className="size-4 shrink-0 accent-red-700" /><span>{names[key] ?? key}</span></span>
-                <strong className="font-mono tabular-nums">{count.toLocaleString()}</strong>
-              </label>;
-            })}
-            <div className="flex items-center justify-between rounded-lg border border-red-200 bg-red-50 px-3 py-3 text-sm font-bold text-red-900 sm:col-span-2">
+          <div className="space-y-4">
+            {resetGroups.filter((group) => group.keys.length > 0).map((group) => (
+              <section key={group.id} className="rounded-xl border border-stone-200 p-3" data-testid={`reset-group-${group.id}`}>
+                <h4 className="mb-3 font-semibold text-stone-800">{group.title}</h4>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {group.keys.map((key) => {
+                    const checked = selectedCollections.includes(key);
+                    const count = preview.data?.collections[key] ?? 0;
+                    return <label key={key} className={cn("flex cursor-pointer items-center justify-between gap-3 rounded-lg border px-3 py-2 text-sm transition-colors", checked ? "border-red-200 bg-red-50" : "border-stone-200 bg-stone-50")}>
+                      <span className="flex min-w-0 items-center gap-3"><input type="checkbox" checked={checked} onChange={(e) => toggleCollection(key, e.target.checked)} className="size-4 shrink-0 accent-red-700" /><span>{names[key] ?? key}</span></span>
+                      <strong className="font-mono tabular-nums">{count.toLocaleString()}</strong>
+                    </label>;
+                  })}
+                </div>
+              </section>
+            ))}
+            {otherKeys.length > 0 && <section className="rounded-xl border border-stone-200 p-3">
+              <h4 className="mb-3 font-semibold text-stone-800">{ar ? "سجلات أخرى" : "Autres registres"}</h4>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {otherKeys.map((key) => {
+                  const checked = selectedCollections.includes(key);
+                  const count = preview.data?.collections[key] ?? 0;
+                  return <label key={key} className={cn("flex cursor-pointer items-center justify-between gap-3 rounded-lg border px-3 py-2 text-sm transition-colors", checked ? "border-red-200 bg-red-50" : "border-stone-200 bg-stone-50")}>
+                    <span className="flex min-w-0 items-center gap-3"><input type="checkbox" checked={checked} onChange={(e) => toggleCollection(key, e.target.checked)} className="size-4 shrink-0 accent-red-700" /><span>{names[key] ?? key}</span></span>
+                    <strong className="font-mono tabular-nums">{count.toLocaleString()}</strong>
+                  </label>;
+                })}
+              </div>
+            </section>}
+            <div className="flex items-center justify-between rounded-lg border border-red-200 bg-red-50 px-3 py-3 text-sm font-bold text-red-900">
               <span>{ar ? `العناصر المحددة: ${selectedCount}` : `Éléments sélectionnés : ${selectedCount}`}</span>
               <span className="font-mono tabular-nums">{selectedTotal.toLocaleString()} {ar ? "سجل" : "documents"}</span>
             </div>
