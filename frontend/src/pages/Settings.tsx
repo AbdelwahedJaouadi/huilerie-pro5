@@ -669,7 +669,7 @@ function CounterResetPanel() {
   }, [preview.data, initialized]);
   const reset = useMutation({
     mutationFn: () => apiPost<{ ok: boolean; reset: Array<{ season_code: string; document_type: string; next_code: string }> }>(
-      "/admin/reset/counters", { selected_counters: selected },
+      "/admin/reset/counters", { selected_counters: selected }, 60000,
     ),
     onSuccess: async (result) => {
       toast.success(ar
