@@ -26,12 +26,16 @@ def build_movement_document(
     method = candidate.get("payment_method")
     if method not in {"CASH", "BANK_TRANSFER", "CHEQUE"}:
         raise ValueError("Unsupported treasury payment method")
-    status = {
-        "CASH": "CASH_RECORDED",
-        "BANK_TRANSFER": "PENDING_BANK_CONFIRMATION",
-        "CHEQUE": "PENDING_CHEQUE_CLEARANCE",
-    }[method]
     direction = candidate["direction"]
+    # Supplier cheques are treated as paid/reconciled when the supplier payment
+    # is registered. Incoming cheques remain pending until explicitly confirmed.
+    status = (
+        "CHEQUE_CLEARED" if method == "CHEQUE" and direction == "OUT" else {
+            "CASH": "CASH_RECORDED",
+            "BANK_TRANSFER": "PENDING_BANK_CONFIRMATION",
+            "CHEQUE": "PENDING_CHEQUE_CLEARANCE",
+        }[method]
+    )
     return {
         "id": movement_id,
         "season_code": season_code,
@@ -51,7 +55,7 @@ def build_movement_document(
         "payment_method": method,
         "external_reference": candidate.get("reference"),
         "settlement_status": status,
-        "reconciliation_status": "RECONCILED" if method == "CASH" else "UNRECONCILED",
+        "reconciliation_status": "RECONCILED" if method == "CASH" or (method == "CHEQUE" and direction == "OUT") else "UNRECONCILED",
         "opening_balance_applied": False,
         "gl_posting_status": "NOT_POSTED",
         "recorded_by": actor_user_id,
