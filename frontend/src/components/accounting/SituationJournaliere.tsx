@@ -50,8 +50,8 @@ function SummaryCard({ title, value, caption, icon: Icon, tone, accent }: {
 }) {
   return <Card className={tone}>
     <CardContent className="flex items-start justify-between gap-3 p-4">
-      <div><p className="text-sm font-medium text-stone-600">{title}</p><p className="mt-2 text-2xl font-bold text-stone-900 tabular-nums">{amount(value)}</p><p className="mt-1 text-xs text-stone-500">{caption}</p></div>
-      <Icon className="size-5 shrink-0 text-stone-500" />
+      <div><p className={`text-sm font-semibold ${accent}`}>{title}</p><p className={`mt-2 text-2xl font-bold tabular-nums ${accent}`}>{amount(value)}</p><p className="mt-1 text-xs text-stone-500">{caption}</p></div>
+      <Icon className={`size-6 shrink-0 ${accent}`} />
     </CardContent>
   </Card>;
 }
