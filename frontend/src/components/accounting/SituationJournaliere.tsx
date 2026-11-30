@@ -103,7 +103,7 @@ export default function SituationJournaliere() {
         <h1 className="text-2xl font-bold">Oro Verde — {ar ? "الوضعية اليومية" : "Situation journalière"}</h1>
         <p className="text-sm text-stone-600">{ar ? "الفترة:" : "Période :"} {startDate} → {endDate} · {ar ? "الموسم:" : "Saison :"} {data.season}</p>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 print:hidden">
         <SummaryCard title={ar ? "إجمالي المداخيل" : "Total des revenus"} value={data.summary.total_revenue} caption={ar ? "فواتير الخدمات ومبيعات GS والمداخيل الأخرى" : "Factures de prestation, ventes GS et revenus passifs"} icon={TrendingUp} tone="emerald" />
         <SummaryCard title={ar ? "إجمالي المصاريف" : "Total des dépenses"} value={data.summary.total_expenses} caption={ar ? "مشتريات المزوّدين والحرفاء والمصاريف المسجلة" : "Achats fournisseurs et achats clients, plus dépenses enregistrées"} icon={TrendingDown} tone="rose" />
         <SummaryCard title={ar ? "النتيجة الصافية" : "Résultat net"} value={data.summary.net_result} caption={ar ? "المداخيل ناقص المصاريف" : "Revenus moins dépenses"} icon={Wallet} tone="sky" />
@@ -111,6 +111,24 @@ export default function SituationJournaliere() {
         <SummaryCard title={ar ? "المدفوعات" : "Décaissements"} value={data.summary.decaissements} caption={ar ? "الدفعات المسجلة فعلياً خلال الفترة" : "Paiements réellement enregistrés pendant la période"} icon={Wallet} tone="orange" />
         <SummaryCard title={ar ? "ديون الحرفاء — الرصيد الحالي" : "Créances clients — solde actuel"} value={data.summary.current_receivables} caption={ar ? "المبالغ المتبقية للاستخلاص من الفواتير" : "Soldes encore à recevoir sur les factures"} icon={TrendingUp} tone="gold" />
         <SummaryCard title={ar ? "الديون — الرصيد الحالي" : "Dettes — solde actuel"} value={data.summary.current_payables} caption={ar ? "المبالغ المتبقية للمزوّدين والحرفاء" : "Soldes encore dus aux fournisseurs et aux clients"} icon={TrendingDown} tone="pink" />
+      </div>
+      <div className="hidden print:block mb-4">
+        <table className="w-full border-collapse text-sm">
+          <thead><tr className="border-b-2 border-stone-500 text-left">
+            <th className="px-3 py-2">{ar ? "المؤشر" : "Indicateur"}</th>
+            <th className="px-3 py-2">{ar ? "التفاصيل" : "Détail"}</th>
+            <th className="px-3 py-2 text-right">{ar ? "المبلغ (TND)" : "Montant (TND)"}</th>
+          </tr></thead>
+          <tbody>
+            <tr className="border-b"><td className="px-3 py-2">{ar ? "إجمالي المداخيل" : "Total des revenus"}</td><td className="px-3 py-2">{ar ? "الخدمات ومبيعات GS والمداخيل الأخرى" : "Prestations, ventes GS et revenus passifs"}</td><td className="px-3 py-2 text-right font-semibold tabular-nums">{amount(data.summary.total_revenue)}</td></tr>
+            <tr className="border-b"><td className="px-3 py-2">{ar ? "إجمالي المصاريف" : "Total des dépenses"}</td><td className="px-3 py-2">{ar ? "المشتريات والمصاريف المسجلة" : "Achats et dépenses enregistrées"}</td><td className="px-3 py-2 text-right font-semibold tabular-nums">{amount(data.summary.total_expenses)}</td></tr>
+            <tr className="border-b"><td className="px-3 py-2">{ar ? "النتيجة الصافية" : "Résultat net"}</td><td className="px-3 py-2">{ar ? "المداخيل ناقص المصاريف" : "Revenus moins dépenses"}</td><td className="px-3 py-2 text-right font-semibold tabular-nums">{amount(data.summary.net_result)}</td></tr>
+            <tr className="border-b"><td className="px-3 py-2">{ar ? "المقبوضات" : "Encaissements"}</td><td className="px-3 py-2">{ar ? "الأموال المقبوضة خلال الفترة" : "Argent réellement reçu pendant la période"}</td><td className="px-3 py-2 text-right font-semibold tabular-nums">{amount(data.summary.encaissements)}</td></tr>
+            <tr className="border-b"><td className="px-3 py-2">{ar ? "المدفوعات" : "Décaissements"}</td><td className="px-3 py-2">{ar ? "الدفعات المسجلة خلال الفترة" : "Paiements enregistrés pendant la période"}</td><td className="px-3 py-2 text-right font-semibold tabular-nums">{amount(data.summary.decaissements)}</td></tr>
+            <tr className="border-b"><td className="px-3 py-2">{ar ? "ديون الحرفاء — الرصيد الحالي" : "Créances clients — solde actuel"}</td><td className="px-3 py-2">{ar ? "المبالغ المتبقية للاستخلاص" : "Soldes encore à recevoir"}</td><td className="px-3 py-2 text-right font-semibold tabular-nums">{amount(data.summary.current_receivables)}</td></tr>
+            <tr className="border-b"><td className="px-3 py-2">{ar ? "الديون — الرصيد الحالي" : "Dettes — solde actuel"}</td><td className="px-3 py-2">{ar ? "المبالغ المتبقية للمزوّدين والحرفاء" : "Soldes encore dus aux fournisseurs et aux clients"}</td><td className="px-3 py-2 text-right font-semibold tabular-nums">{amount(data.summary.current_payables)}</td></tr>
+          </tbody>
+        </table>
       </div>
 
       {Number(data.summary.unallocated_legacy_receipts) > 0 && <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
