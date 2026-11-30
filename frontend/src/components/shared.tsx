@@ -59,6 +59,7 @@ const TONES = {
   violet: "bg-[#FAF5FF] text-[#581C87] border-violet-200 [&_.ico]:bg-violet-600",
   orange: "bg-orange-50 text-orange-900 border-orange-200 [&_.ico]:bg-orange-500",
   rose: "bg-rose-50 text-rose-900 border-rose-200 [&_.ico]:bg-rose-500",
+  pink: "bg-pink-50 text-pink-900 border-pink-200 [&_.ico]:bg-pink-500",
 } as const;
 export type Tone = keyof typeof TONES;
 
