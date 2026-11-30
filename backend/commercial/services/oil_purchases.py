@@ -13,6 +13,7 @@ from bson.decimal128 import Decimal128
 from commercial.permissions import require_commercial_permission
 from commercial.schemas.oil_purchases import OilPurchasePaymentDraft
 from commercial.services.numbering import reserve_document_number
+from accounting_foundation.treasury_posting import record_source_payment_movement
 
 
 def _stable_id(namespace: str, value: str) -> str:
@@ -510,6 +511,15 @@ async def record_supplier_olive_purchase_payment(
     )
     if updated.matched_count != 1:
         raise ValueError("Supplier purchase changed concurrently; payment was rolled back")
+    # A cash settlement must create its matching cash-ledger movement in the
+    # same MongoDB transaction. The source-payment helper is idempotent by
+    # (season, source_type, source_id), so retries cannot double-count cash.
+    if draft.method == "CASH" and treasury_account_id and treasury_allocation_status == "MAPPED":
+        await record_source_payment_movement(
+            db, source_type="GS_SUPPLIER_PAYMENT", source_id=payment_id,
+            season_code=season_code, actor_user_id=actor_user_id,
+            recorded_at=now, session=session,
+        )
     await db["commercial_audit_events"].insert_one({
         "id": audit_event_id,
         "entity_type": "commercial_supplier_oil_purchase" if purchase.get("purchase_kind") == "OIL" else "commercial_olive_purchase",
