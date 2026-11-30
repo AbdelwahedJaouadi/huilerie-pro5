@@ -160,7 +160,7 @@ export default function Commercial({ embeddedStockView }: { embeddedStockView?: 
     activeBuyer: "نشط", inactiveBuyer: "معطّل", deactivateBuyer: "تعطيل", reactivateBuyer: "إعادة التفعيل", deleteBuyer: "حذف الحريف", confirmDeleteBuyer: "سيُحذف الحريف من قائمة البيع مع الاحتفاظ بفواتيره وعملياته السابقة. هل تؤكد؟", buyerDeleted: "تم حذف الحريف من قائمة البيع", buyerReactivated: "تمت إعادة تفعيل الحريف",
     sales: "البيع بالجملة",
     saleDate: "تاريخ البيع", selectBuyer: "اختر الحريف", selectOilLot: "دفعة الزيت",
-    selectTank: "الخزان", noSaleTank: "لا يوجد زيت متاح للبيع في الخزانات العادية النشطة.", saleQty: "الكمية المباعة (لتر)", salePrice: "السعر/لتر (د.ت)",
+    selectTank: "الخزان", noSaleTank: "لا يوجد زيت متاح للبيع في الخزانات العادية النشطة.", saleQty: "الكمية المباعة (لتر)", salePrice: "السعر/لتر (مليم)",
     createSale: "إنشاء مسودة بيع", saleSaved: "تم إنشاء مسودة البيع",
     approveSale: "اعتماد البيع وإخراج الكمية", saleApproved: "تم اعتماد البيع وإصدار الفاتورة",
     saleHistory: "سجل عمليات البيع", saleTraceability: "كود الشراء الأصلي / توزيع FIFO", saleTraceabilityEmpty: "لا يوجد توزيع مسجل", saleDetails: "تفاصيل مصدر الزيت", purchaseRef: "رقم الشراء", supplier: "المزوّد", oliveType: "نوع الزيتون", oliveQuantity: "كمية الزيتون", productionDate: "تاريخ العصر", producedOil: "كمية الزيت الناتج", dispatchedOil: "الكمية المباعة من الدفعة", quality: "الجودة", showDetails: "عرض التفاصيل", hideDetails: "إخفاء التفاصيل", invoice: "الفاتورة", invoiceNo: "رقم الفاتورة",
@@ -180,7 +180,7 @@ export default function Commercial({ embeddedStockView }: { embeddedStockView?: 
     activeBuyer: "Actif", inactiveBuyer: "Désactivé", deactivateBuyer: "Désactiver", reactivateBuyer: "Réactiver", deleteBuyer: "Supprimer l’acheteur", confirmDeleteBuyer: "Cet acheteur sera retiré des nouvelles ventes. Ses factures et opérations passées resteront conservées. Confirmer ?", buyerDeleted: "Acheteur retiré des nouvelles ventes", buyerReactivated: "Acheteur réactivé",
     sales: "Vente",
     saleDate: "Date de vente", selectBuyer: "Choisir l’acheteur", selectOilLot: "Lot d’huile",
-    selectTank: "Cuve", noSaleTank: "Aucune huile disponible à la vente dans les cuves normales actives.", saleQty: "Quantité vendue (L)", salePrice: "Prix/L (TND)",
+    selectTank: "Cuve", noSaleTank: "Aucune huile disponible à la vente dans les cuves normales actives.", saleQty: "Quantité vendue (L)", salePrice: "Prix/L (millimes)",
     createSale: "Créer le brouillon", saleSaved: "Brouillon de vente créé",
     approveSale: "Valider et expédier", saleApproved: "Vente validée et facture créée",
     saleHistory: "Historique des ventes", saleTraceability: "Traçabilité / répartition FIFO", saleTraceabilityEmpty: "Aucune répartition enregistrée", saleDetails: "Détails de l’origine de l’huile", purchaseRef: "N° achat", supplier: "Fournisseur", oliveType: "Type d’olive", oliveQuantity: "Quantité d’olives", productionDate: "Date de trituration", producedOil: "Huile produite", dispatchedOil: "Quantité vendue de ce lot", quality: "Qualité", showDetails: "Voir les détails", hideDetails: "Masquer les détails", invoice: "Facture", invoiceNo: "N° facture",
@@ -1223,7 +1223,7 @@ export default function Commercial({ embeddedStockView }: { embeddedStockView?: 
     mutationFn: () => apiPost<AnyRecord>("/commercial/v1/sales", {
       sale_date: saleDate, buyer_id: saleBuyerId,
       source_tank_id: saleTankId, quantity_kg: saleQuantity,
-      unit_price_dt: tndInputToDinars(saleUnitPrice), notes: saleNotes.trim() || null,
+      unit_price_dt: millimesIntegerToTnd(saleUnitPrice), notes: saleNotes.trim() || null,
       idempotency_key: saleIdempotencyKey,
     }),
     onSuccess: async () => {
@@ -3306,10 +3306,10 @@ export default function Commercial({ embeddedStockView }: { embeddedStockView?: 
             <label className="grid gap-1 text-sm font-medium">{salesText.selectBuyer}<select required value={saleBuyerId} onChange={(e) => { setSaleIdempotencyKey(crypto.randomUUID()); setSaleBuyerId(e.target.value); }} className="h-10 rounded-lg border bg-background px-3 font-normal"><option value="">—</option>{(buyers.data ?? []).filter((buyer) => buyer.active).map((buyer) => <option key={buyer.id} value={buyer.id}>{buyer.name}</option>)}</select></label>
             <label className="grid gap-1 text-sm font-medium">{salesText.selectTank}<select required value={saleTankId} onChange={(e) => { setSaleIdempotencyKey(crypto.randomUUID()); setSaleTankId(e.target.value); }} className="h-10 rounded-lg border bg-background px-3 font-normal"><option value="">{saleTankOptions.length ? "—" : salesText.noSaleTank}</option>{saleTankOptions.map(({ locationId, tank, quantity }) => <option key={locationId} value={locationId}>{tank?.code ?? locationId} · {number(quantity)} L</option>)}</select></label>
             <label className="grid gap-1 text-sm font-medium">{salesText.saleQty}<input required type="number" min="0.001" step="0.001" max={saleTankOptions.find((option) => option.locationId === saleTankId)?.quantity ?? undefined} value={saleQuantity} onChange={(e) => { setSaleIdempotencyKey(crypto.randomUUID()); setSaleQuantity(e.target.value); }} className="h-10 rounded-lg border bg-background px-3 font-normal" /></label>
-            <label className="grid gap-1 text-sm font-medium">{salesText.salePrice}<input required type="text" inputMode="decimal" placeholder="0,000" value={saleUnitPrice} onChange={(e) => { setSaleIdempotencyKey(crypto.randomUUID()); setSaleUnitPrice(e.target.value); }} className="h-10 rounded-lg border bg-background px-3 font-normal" /></label>
+            <label className="grid gap-1 text-sm font-medium">{salesText.salePrice}<input required type="text" inputMode="numeric" placeholder="1200" value={saleUnitPrice} onChange={(e) => { setSaleIdempotencyKey(crypto.randomUUID()); setSaleUnitPrice(e.target.value); }} className="h-10 rounded-lg border bg-background px-3 font-normal" /></label>
             <label className="grid gap-1 text-sm font-medium md:col-span-3">{l.notes}<input maxLength={1000} value={saleNotes} onChange={(e) => { setSaleIdempotencyKey(crypto.randomUUID()); setSaleNotes(e.target.value); }} className="h-10 rounded-lg border bg-background px-3 font-normal" /></label>
             <p className="text-xs text-amber-700 md:col-span-3">{salesText.taxNotice}</p>
-            <Button type="submit" disabled={createSale.isPending || !saleBuyerId || !saleTankId || !(Number(saleQuantity) > 0) || !(parseTndInputToMillimes(saleUnitPrice) > 0)}><ShoppingCart className="size-4" />{salesText.createSale}</Button>
+            <Button type="submit" disabled={createSale.isPending || !saleBuyerId || !saleTankId || !(Number(saleQuantity) > 0) || !(parseMillimesInteger(saleUnitPrice) > 0)}><ShoppingCart className="size-4" />{salesText.createSale}</Button>
           </form>
         </CardContent></Card>}
         
