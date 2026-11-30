@@ -539,7 +539,7 @@ function FullResetPanel() {
     {
       id: "related-records",
       title: ar ? "سجلات العمليات المرتبطة" : "Registres liés aux opérations",
-      keys: ["load_intake_idempotency", "commercial_olive_reception_idempotency", "commercial_audit_events", "sms_log", "commercial_quality_assessments", "commercial_payment_reversals", "backup_numeric_policy_20261110_invoices", "backup_numeric_policy_20261110_loads"],
+      keys: ["load_intake_idempotency", "commercial_olive_reception_idempotency", "sms_log", "backup_numeric_policy_20261110_invoices", "backup_numeric_policy_20261110_loads"],
     },
   ].map((group) => ({ ...group, keys: group.keys.filter((key) => collections.includes(key)) }));
   const groupedKeys = new Set(resetGroups.flatMap((group) => group.keys));
