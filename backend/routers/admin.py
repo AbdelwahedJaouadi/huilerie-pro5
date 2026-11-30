@@ -24,20 +24,32 @@ def _user(doc: dict) -> User:
 # Collections containing operational/test records. Configuration, users, and
 # both numbering sequences are intentionally excluded from this reset.
 RESET_DATA_COLLECTIONS = (
-    "loads", "lab", "invoices", "clients", "sms_log",
-    "commercial_suppliers", "commercial_buyers", "commercial_custody_owners",
-    "commercial_olive_purchases", "commercial_oil_purchase_documents",
-    "commercial_oil_purchase_payments", "commercial_sales",
-    "commercial_sales_invoices", "commercial_sale_payments",
-    "commercial_production_runs", "commercial_lots",
+    # Invoices and payment records
+    "invoices", "commercial_sales_invoices", "commercial_sale_payments",
+    "commercial_oil_purchase_payments", "commercial_supplier_olive_purchase_payments",
+    "workforce_worker_payments", "workforce_worker_payroll_periods",
+    "commercial_payment_reversals", "commercial_credit_notes",
+    "commercial_buyer_credit_ledger", "commercial_buyer_credit_applications",
+    # Olive/oil purchases and sales
+    "clients", "commercial_suppliers", "commercial_buyers",
+    "commercial_custody_owners", "commercial_olive_purchases",
+    "commercial_oil_purchase_documents", "commercial_sales",
+    "commercial_direct_load_purchases", "commercial_sale_returns",
+    "commercial_sale_return_rejections", "commercial_buyer_return_rejections",
+    "commercial_customer_custody_receipts", "commercial_customer_custody_releases",
+    # Treasury movements and account definitions
+    "accounting_treasury_movements", "accounting_treasury_movement_events",
+    "accounting_treasury_accounts", "accounting_treasury_account_events",
+    # Production, trituration, stock and transfers
+    "loads", "lab", "commercial_production_runs", "commercial_lots",
     "commercial_stock_movements", "commercial_stock_balances",
     "commercial_internal_movements", "commercial_quality_assessments",
-    "commercial_preproduction_samples", "commercial_customer_custody_receipts",
-    "commercial_customer_custody_releases", "commercial_sale_returns",
-    "commercial_sale_return_rejections", "commercial_buyer_return_rejections",
-    "commercial_credit_notes", "commercial_buyer_credit_ledger",
-    "commercial_buyer_credit_applications", "commercial_payment_reversals",
-    "commercial_quality_releases", "commercial_pump_runtime",
+    "commercial_preproduction_samples", "commercial_quality_releases",
+    "commercial_pump_runtime",
+    # Operation-linked idempotency and operational archives
+    "load_intake_idempotency", "commercial_olive_reception_idempotency",
+    "backup_numeric_policy_20261110_invoices", "backup_numeric_policy_20261110_loads",
+    "sms_log",
 )
 RESET_AUDIT_COLLECTIONS = ("commercial_audit_events",)
 
@@ -59,7 +71,7 @@ async def preview_full_reset(_: dict = Depends(require_admin)):
             "settings", "users", "counters", "commercial_counters",
             "commercial_tanks", "commercial_locations", "commercial_varieties",
             "tv_state", "tv_music_files.files", "tv_music_files.chunks",
-            "backup_numeric_policy_*",
+            "backup_numeric_policy_20261110_settings",
         ],
     }
 
