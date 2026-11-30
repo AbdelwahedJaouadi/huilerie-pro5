@@ -78,7 +78,10 @@ def _candidate(
     if method in {"BANK_TRANSFER", "CHEQUE"}:
         if not str(source.get("reference") or "").strip():
             blockers.append("BANK_OR_CHEQUE_REFERENCE_MISSING")
-        warnings.append("BANK_CLEARANCE_NOT_VERIFIED")
+        # Outgoing supplier cheques are considered paid when registered;
+        # bank-clearance verification is required only for incoming cheques.
+        if method == "BANK_TRANSFER" or (method == "CHEQUE" and direction == "IN"):
+            warnings.append("BANK_CLEARANCE_NOT_VERIFIED")
 
     fingerprint_material = f"{source_type}:{source_id}:MONEY_MOVEMENT"
     candidate_key = hashlib.sha256(fingerprint_material.encode("utf-8")).hexdigest()
