@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -274,46 +274,7 @@ export default function Commercial({ embeddedStockView }: { embeddedStockView?: 
   const [purchaseSupplierId, setPurchaseSupplierId] = useState("");
   const [editingPurchase, setEditingPurchase] = useState<AnyRecord | null>(null);
   const [selectedPurchaseReceipt, setSelectedPurchaseReceipt] = useState<AnyRecord | null>(null);
-  const [autoPrintSelectedPurchaseReceipt, setAutoPrintSelectedPurchaseReceipt] = useState(false);
-  const purchasePrintWindowRef = useRef<Window | null>(null);
 
-  useEffect(() => {
-    if (!autoPrintSelectedPurchaseReceipt || !selectedPurchaseReceipt) return;
-    const timer = window.setTimeout(() => {
-      const printWindow = purchasePrintWindowRef.current;
-      const receipt = document.getElementById("supplier-olive-purchase-print-receipt");
-      if (!printWindow || printWindow.closed || !receipt) {
-        printWindow?.close();
-        purchasePrintWindowRef.current = null;
-        setAutoPrintSelectedPurchaseReceipt(false);
-        toast.error(lang === "ar" ? "تعذر تجهيز الوصل للطباعة. افتح الوصل ثم أعد المحاولة." : "Le reçu n’a pas pu être préparé. Ouvrez-le puis réessayez.");
-        return;
-      }
-      const styles = Array.from(document.querySelectorAll('link[rel="stylesheet"]'))
-        .map((link) => link.outerHTML).join("\\n");
-      const inlineStyles = Array.from(document.querySelectorAll("style"))
-        .map((style) => style.outerHTML).join("\\n");
-      printWindow.document.open();
-      printWindow.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Bon d’achat</title>${styles}${inlineStyles}<style>
-        @page { size: A4; margin: 12mm; }
-        html, body { background: white !important; color: #111 !important; }
-        body { margin: 0; padding: 0; }
-        #supplier-olive-purchase-print-receipt { display: block !important; position: static !important; width: 100% !important; max-width: none !important; margin: 0 !important; box-shadow: none !important; border: 0 !important; background: white !important; color: #111 !important; }
-        #supplier-olive-purchase-print-receipt * { visibility: visible !important; }
-        .no-print { display: none !important; }
-      </style></head><body>${receipt.outerHTML}</body></html>`);
-      printWindow.document.close();
-      printWindow.onafterprint = () => {
-        printWindow.close();
-        purchasePrintWindowRef.current = null;
-      };
-      window.setTimeout(() => {
-        if (!printWindow.closed) printWindow.print();
-        setAutoPrintSelectedPurchaseReceipt(false);
-      }, 900);
-    }, 100);
-    return () => window.clearTimeout(timer);
-  }, [autoPrintSelectedPurchaseReceipt, selectedPurchaseReceipt, lang]);
   const [chargementSearch, setChargementSearch] = useState("");
   const [chargementFilter, setChargementFilter] = useState("ALL");
   const [purchaseDate, setPurchaseDate] = useState(new Date().toISOString().slice(0, 10));
@@ -2974,7 +2935,7 @@ export default function Commercial({ embeddedStockView }: { embeddedStockView?: 
             <TableCell>{number(purchase.total_quantity_kg)} kg</TableCell>
             <TableCell>{money(purchase.total_amount_dt)}</TableCell>
             <TableCell>{purchase.status === "APPROVED" ? l.approved : purchase.status === "CANCELLED" ? (lang === "ar" ? "ملغى" : "Annulé") : l.draft}</TableCell>
-            <TableCell>{purchase.status === "DRAFT" ? <div className="flex flex-wrap gap-2">{isAdmin && <Button size="sm" disabled={approvePurchase.isPending || !receivingLocationId} onClick={() => approvePurchase.mutate(purchase)}>{l.approve}</Button>}{canDeleteRecords && <Button size="sm" variant="destructive" disabled={cancelPurchase.isPending} onClick={() => { if (!window.confirm(lang === "ar" ? "سيتم إلغاء مسودة الشراء مع الاحتفاظ بها في سجل التدقيق. هل تؤكد؟" : "Annuler ce brouillon en conservant sa trace d’audit ?")) return; const reason = window.prompt(lang === "ar" ? "سبب الإلغاء (5 أحرف على الأقل):" : "Motif de l’annulation (5 caractères minimum) :"); if (reason && reason.trim().length >= 5) cancelPurchase.mutate({ purchase, reason: reason.trim() }); }}>{lang === "ar" ? "إلغاء" : "Annuler"}</Button>}</div> : purchase.status === "APPROVED" ? <Button size="sm" variant="outline" onClick={() => { const printWindow = window.open("", "_blank"); if (!printWindow) { toast.error(lang === "ar" ? "يرجى السماح بفتح نافذة الطباعة." : "Autorisez l’ouverture de la fenêtre d’impression."); return; } purchasePrintWindowRef.current = printWindow; setSelectedPurchaseReceipt(purchase); setAutoPrintSelectedPurchaseReceipt(true); }}><Printer className="mr-1 size-4" />{lang === "ar" ? "طباعة / إعادة الطباعة" : "Imprimer / Réimprimer"}</Button> : "—"}</TableCell>
+            <TableCell>{purchase.status === "DRAFT" ? <div className="flex flex-wrap gap-2">{isAdmin && <Button size="sm" disabled={approvePurchase.isPending || !receivingLocationId} onClick={() => approvePurchase.mutate(purchase)}>{l.approve}</Button>}{canDeleteRecords && <Button size="sm" variant="destructive" disabled={cancelPurchase.isPending} onClick={() => { if (!window.confirm(lang === "ar" ? "سيتم إلغاء مسودة الشراء مع الاحتفاظ بها في سجل التدقيق. هل تؤكد؟" : "Annuler ce brouillon en conservant sa trace d’audit ?")) return; const reason = window.prompt(lang === "ar" ? "سبب الإلغاء (5 أحرف على الأقل):" : "Motif de l’annulation (5 caractères minimum) :"); if (reason && reason.trim().length >= 5) cancelPurchase.mutate({ purchase, reason: reason.trim() }); }}>{lang === "ar" ? "إلغاء" : "Annuler"}</Button>}</div> : purchase.status === "APPROVED" ? <Button size="sm" variant="outline" onClick={() => setSelectedPurchaseReceipt(purchase)}><Printer className="mr-1 size-4" />{lang === "ar" ? "عرض الوصل / الطباعة" : "Voir le reçu / Imprimer"}</Button> : "—"}</TableCell>
           </TableRow>)}
           {(oilPurchases.data ?? []).filter((customerPurchase) => customerPurchase.product_kind === "OLIVE").map((customerPurchase) => {
             const originalQuantity = Number(customerPurchase.quantity_kg ?? 0);
