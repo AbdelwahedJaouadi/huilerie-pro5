@@ -281,7 +281,7 @@ export default function Commercial({ embeddedStockView }: { embeddedStockView?: 
     const timer = window.setTimeout(() => {
       window.print();
       setAutoPrintSelectedPurchaseReceipt(false);
-    }, 250);
+    }, 1000);
     return () => window.clearTimeout(timer);
   }, [autoPrintSelectedPurchaseReceipt, selectedPurchaseReceipt]);
   const [chargementSearch, setChargementSearch] = useState("");
