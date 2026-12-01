@@ -17,9 +17,7 @@ type Draft = { name: string; account_type: "CASH" | "BANK"; bank_name: string; a
 export default function TreasuryAccounts() {
   const { lang } = useI18n(); const ar = lang === "ar"; const qc = useQueryClient();
   const empty: Draft = {name:"",account_type:"CASH",bank_name:"",account_suffix:"",location:"",custodian_user_id:"",notes:""};
-  const [draft,setDraft] = useState<Draft>(empty);
   const query = useQuery({queryKey:["accounting-treasury-accounts"],queryFn:()=>apiGet<ResponseData>("/accounting/treasury/accounts"),staleTime:15000});
-  const create = useMutation({mutationFn:(body:Draft)=>apiPost<Account>("/accounting/treasury/accounts",{...body,bank_name:body.bank_name||null,account_suffix:body.account_suffix||null,location:body.location||null,custodian_user_id:body.custodian_user_id||null}),onSuccess:()=>{void qc.invalidateQueries({queryKey:["accounting-treasury-accounts"]});setDraft(empty);}});
   const toggle = useMutation({mutationFn:(row:Account)=>apiPatch<Account>("/accounting/treasury/accounts/"+encodeURIComponent(row.id)+"/status",{expected_version:row.version,active:!row.active}),onSuccess:()=>void qc.invalidateQueries({queryKey:["accounting-treasury-accounts"]})});
   const accounts = query.data?.accounts || [];
   return <div className="space-y-5" data-testid="treasury-account-directory">
@@ -30,6 +28,15 @@ export default function TreasuryAccounts() {
       <div className="overflow-x-auto"><table className="w-full min-w-[700px] text-sm"><thead><tr className="border-b text-left text-xs text-stone-500"><th className="px-3 py-2">{ar?"الحساب":"Compte"}</th><th className="px-3 py-2">{ar?"النوع":"Type"}</th><th className="px-3 py-2">{ar?"المعلومات":"Informations"}</th><th className="px-3 py-2">{ar?"الرصيد الافتتاحي":"Solde initial"}</th><th className="px-3 py-2">{ar?"الرصيد الحالي":"Solde actuel"}</th><th className="px-3 py-2">{ar?"الحالة":"Statut"}</th><th className="px-3 py-2">{ar?"إجراء":"Action"}</th></tr></thead><tbody>{accounts.map(row=><tr key={row.id} className="border-b last:border-0"><td className="px-3 py-3 font-semibold">{row.name}</td><td className="px-3 py-3"><span className="inline-flex items-center gap-1">{row.account_type==="BANK"?<Landmark className="size-4"/>:<Banknote className="size-4"/>}{row.account_type==="BANK"?(ar?"بنك":"Banque"):(ar?"صندوق":"Caisse")}</span></td><td className="px-3 py-3">{row.account_type==="BANK"?(String(row.bank_name||"—")+(row.account_suffix?" · •••• "+row.account_suffix:"")):([row.location,row.custodian_user_id].filter(Boolean).join(" · ")||"—")}</td><td className="px-3 py-3 text-stone-600">{row.opening_balance_status==="CONFIGURED"?<><strong>{Number(row.opening_balance_amount_tnd||0).toLocaleString(ar?"ar-TN":"fr-FR",{minimumFractionDigits:3,maximumFractionDigits:3})} TND</strong><span className="block text-xs text-stone-400">{row.opening_balance_date||"—"}</span></>:(ar?"غير محدد":"Non configuré")}</td><td className="px-3 py-3 font-semibold text-emerald-700">{row.current_balance_tnd==null?"—":Number(row.current_balance_tnd).toLocaleString(ar?"ar-TN":"fr-FR",{minimumFractionDigits:3,maximumFractionDigits:3})+" TND"}</td><td className="px-3 py-3">{row.active?(ar?"نشط":"Actif"):(ar?"معطل":"Inactif")}</td><td className="px-3 py-3"><button type="button" disabled={toggle.isPending} onClick={()=>toggle.mutate(row)} className="inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs"><Power className="size-3"/>{row.active?(ar?"تعطيل":"Désactiver"):(ar?"تفعيل":"Réactiver")}</button></td></tr>)}</tbody></table></div>}
       {toggle.isError&&<p className="mt-3 text-sm text-red-700">{toggle.error.message}</p>}
     </CardContent></Card>
+  </div>;
+}
+
+export function TreasuryAccountForm() {
+  const { lang } = useI18n(); const ar = lang === "ar"; const qc = useQueryClient();
+  const empty: Draft = {name:"",account_type:"CASH",bank_name:"",account_suffix:"",location:"",custodian_user_id:"",notes:""};
+  const [draft,setDraft] = useState<Draft>(empty);
+  const create = useMutation({mutationFn:(body:Draft)=>apiPost<Account>("/accounting/treasury/accounts",{...body,bank_name:body.bank_name||null,account_suffix:body.account_suffix||null,location:body.location||null,custodian_user_id:body.custodian_user_id||null}),onSuccess:()=>{void qc.invalidateQueries({queryKey:["accounting-treasury-accounts"]});setDraft(empty);}});
+  return <div className="space-y-5" data-testid="treasury-account-form">
     <Card><CardHeader><CardTitle className="text-base">{ar?"إضافة حساب":"Ajouter un compte"}</CardTitle><CardDescription>{ar?"إنشاء سجل إداري دون أثر مالي":"Créer une fiche administrative sans effet financier"}</CardDescription></CardHeader><CardContent className="space-y-3">
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="grid gap-1 text-sm"><span>{ar?"نوع الحساب":"Type de compte"}</span><select className="rounded-lg border bg-white px-3 py-2" value={draft.account_type} onChange={e=>setDraft(v=>({...v,account_type:e.target.value as Draft["account_type"],bank_name:"",account_suffix:""}))}><option value="CASH">{ar?"صندوق نقدي":"Caisse"}</option><option value="BANK">{ar?"حساب بنكي":"Banque"}</option></select></label>
@@ -46,5 +53,6 @@ export default function TreasuryAccounts() {
       <button type="button" disabled={create.isPending||draft.name.trim().length<2||(draft.account_type==="BANK"&&!draft.bank_name.trim())||(draft.account_suffix.length>0&&draft.account_suffix.length!==4)} onClick={()=>create.mutate(draft)} className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"><Plus className="size-4"/>{ar?"إضافة الحساب":"Ajouter le compte"}</button>
       {create.isError&&<p className="text-sm text-red-700">{create.error.message}</p>}
     </CardContent></Card>
+
   </div>;
 }
