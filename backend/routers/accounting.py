@@ -759,6 +759,39 @@ async def list_treasury_movements(
     rows = await db.accounting_treasury_movements.find(match, {"_id": 0}).sort(
         [("movement_date", -1), ("id", 1)]
     ).skip(offset).limit(limit).to_list(length=limit)
+
+    # Enrich traditional trituration receipts with their original invoice/load facts.
+    traditional_rows = [row for row in rows if row.get("source_type") == "TRADITIONAL_RECEIPT"]
+    invoice_ids = list(dict.fromkeys(
+        str(row.get("source_document_id")) for row in traditional_rows if row.get("source_document_id")
+    ))
+    invoices_by_id = {}
+    if invoice_ids:
+        async for invoice in db.invoices.find(
+            {"id": {"$in": invoice_ids}},
+            {"_id": 0, "id": 1, "number": 1, "client_name": 1, "load_id": 1, "variety": 1},
+        ):
+            invoices_by_id[str(invoice["id"])] = invoice
+    load_ids = list(dict.fromkeys(
+        str(invoice.get("load_id")) for invoice in invoices_by_id.values() if invoice.get("load_id")
+    ))
+    loads_by_id = {}
+    if load_ids:
+        async for load in db.loads.find(
+            {"id": {"$in": load_ids}},
+            {"_id": 0, "id": 1, "variety": 1, "olive_kg": 1, "oil_liters": 1},
+        ):
+            loads_by_id[str(load["id"])] = load
+    for movement in traditional_rows:
+        invoice = invoices_by_id.get(str(movement.get("source_document_id")), {})
+        load = loads_by_id.get(str(invoice.get("load_id")), {})
+        movement["source_details"] = {
+            "client": invoice.get("client_name") or movement.get("source_party_name_snapshot"),
+            "variety": invoice.get("variety") or load.get("variety"),
+            "olives_kg": load.get("olive_kg"),
+            "oil_liters": load.get("oil_liters"),
+            "invoice_number": invoice.get("number") or movement.get("source_document_number"),
+        }
     return {
         "rows": _safe(rows),
         "total_count": total_count,
