@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import SituationJournaliere from "@/components/accounting/SituationJournaliere";
 import ReconciliationPreview from "@/components/accounting/ReconciliationPreview";
-import TreasuryAccounts from "@/components/accounting/TreasuryAccounts";
+import TreasuryAccounts, { TreasuryAccountForm } from "@/components/accounting/TreasuryAccounts";
 import TreasuryMovements from "@/components/accounting/TreasuryMovements";
 import BankStatementPreview from "@/components/accounting/BankStatementPreview";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -416,6 +416,6 @@ export default function Comptabilite() {
     </>}
     {activeTab === "daily" && <SituationJournaliere />}
     {activeTab === "reconciliation" && <ReconciliationPreview />}
-    {activeTab === "treasury" && <><TreasuryAccounts /><TreasuryMovements /><BankStatementPreview /></>}
+    {activeTab === "treasury" && <><TreasuryAccounts /><TreasuryMovements /><BankStatementPreview /><TreasuryAccountForm /></>}
   </div>;
 }
