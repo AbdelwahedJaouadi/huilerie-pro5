@@ -760,38 +760,111 @@ async def list_treasury_movements(
         [("movement_date", -1), ("id", 1)]
     ).skip(offset).limit(limit).to_list(length=limit)
 
-    # Enrich traditional trituration receipts with their original invoice/load facts.
+    # Enrich each registered movement from its canonical source document.
+    # Details are display-only: this endpoint never changes source documents or amounts.
+    sale_rows = [row for row in rows if row.get("source_type") == "GS_SALE_PAYMENT"]
+    supplier_rows = [row for row in rows if row.get("source_type") == "GS_SUPPLIER_PAYMENT"]
     traditional_rows = [row for row in rows if row.get("source_type") == "TRADITIONAL_RECEIPT"]
-    invoice_ids = list(dict.fromkeys(
-        str(row.get("source_document_id")) for row in traditional_rows if row.get("source_document_id")
-    ))
-    invoices_by_id = {}
-    if invoice_ids:
-        async for invoice in db.invoices.find(
-            {"id": {"$in": invoice_ids}},
-            {"_id": 0, "id": 1, "number": 1, "client_name": 1, "load_id": 1, "variety": 1},
+
+    def source_document_ids(items: list[dict]) -> list[str]:
+        return list(dict.fromkeys(
+            str(row.get("source_document_id")) for row in items if row.get("source_document_id")
+        ))
+
+    sale_invoice_ids = source_document_ids(sale_rows)
+    supplier_purchase_ids = source_document_ids(supplier_rows)
+    traditional_invoice_ids = source_document_ids(traditional_rows)
+    sale_invoices_by_id: dict[str, dict] = {}
+    supplier_purchases_by_id: dict[str, dict] = {}
+    traditional_invoices_by_id: dict[str, dict] = {}
+
+    if sale_invoice_ids:
+        async for document in db.commercial_sales_invoices.find(
+            {"id": {"$in": sale_invoice_ids}, "season_code": season_code},
+            {"_id": 0, "id": 1, "number": 1, "invoice_number": 1, "buyer_name": 1,
+             "buyer_phone": 1, "buyer_address": 1, "sale_date": 1, "invoice_date": 1},
         ):
-            invoices_by_id[str(invoice["id"])] = invoice
+            sale_invoices_by_id[str(document["id"])] = document
+    if supplier_purchase_ids:
+        async for document in db.commercial_olive_purchases.find(
+            {"id": {"$in": supplier_purchase_ids}, "season_code": season_code},
+            {"_id": 0, "id": 1, "number": 1, "purchase_number": 1, "supplier_name": 1,
+             "supplier_phone": 1, "supplier_address": 1, "purchase_date": 1, "status": 1},
+        ):
+            supplier_purchases_by_id[str(document["id"])] = document
+    if traditional_invoice_ids:
+        async for document in db.invoices.find(
+            {"id": {"$in": traditional_invoice_ids}},
+            {"_id": 0, "id": 1, "number": 1, "client_name": 1, "phone": 1,
+             "load_id": 1, "variety": 1, "load_code": 1, "day": 1, "created_at": 1},
+        ):
+            traditional_invoices_by_id[str(document["id"])] = document
+
     load_ids = list(dict.fromkeys(
-        str(invoice.get("load_id")) for invoice in invoices_by_id.values() if invoice.get("load_id")
+        str(document.get("load_id"))
+        for document in traditional_invoices_by_id.values() if document.get("load_id")
     ))
-    loads_by_id = {}
+    loads_by_id: dict[str, dict] = {}
     if load_ids:
         async for load in db.loads.find(
             {"id": {"$in": load_ids}},
             {"_id": 0, "id": 1, "variety": 1, "olive_kg": 1, "oil_liters": 1},
         ):
             loads_by_id[str(load["id"])] = load
+
+    def detail_items(*fields: tuple[str, Any]) -> list[dict]:
+        return [
+            {"label": label, "value": _safe(value)}
+            for label, value in fields
+            if value is not None and str(value).strip() != ""
+        ]
+
+    for movement in sale_rows:
+        document = sale_invoices_by_id.get(str(movement.get("source_document_id")), {})
+        movement["source_details"] = detail_items(
+            ("Client", document.get("buyer_name") or movement.get("source_party_name_snapshot")),
+            ("Téléphone", document.get("buyer_phone")),
+            ("Adresse", document.get("buyer_address")),
+            ("Facture de vente", document.get("number") or document.get("invoice_number") or movement.get("source_document_number")),
+            ("Date de facture", document.get("invoice_date") or document.get("sale_date")),
+            ("Référence de paiement", movement.get("external_reference")),
+        )
+
+    for movement in supplier_rows:
+        document = supplier_purchases_by_id.get(str(movement.get("source_document_id")), {})
+        movement["source_details"] = detail_items(
+            ("Fournisseur", document.get("supplier_name") or movement.get("source_party_name_snapshot")),
+            ("Téléphone", document.get("supplier_phone")),
+            ("Adresse", document.get("supplier_address")),
+            ("Bon d’achat", document.get("purchase_number") or document.get("number") or movement.get("source_document_number")),
+            ("Date d’achat", document.get("purchase_date")),
+            ("Statut de l’achat", document.get("status")),
+            ("Référence de paiement", movement.get("external_reference")),
+        )
+
     for movement in traditional_rows:
-        invoice = invoices_by_id.get(str(movement.get("source_document_id")), {})
-        load = loads_by_id.get(str(invoice.get("load_id")), {})
-        movement["source_details"] = {
-            "client": invoice.get("client_name") or movement.get("source_party_name_snapshot"),
-            "variety": invoice.get("variety") or load.get("variety"),
-            "olives_kg": load.get("olive_kg"),
-            "oil_liters": load.get("oil_liters"),
-            "invoice_number": invoice.get("number") or movement.get("source_document_number"),
-        }
+        document = traditional_invoices_by_id.get(str(movement.get("source_document_id")), {})
+        load = loads_by_id.get(str(document.get("load_id")), {})
+        movement["source_details"] = detail_items(
+            ("Client", document.get("client_name") or movement.get("source_party_name_snapshot")),
+            ("Téléphone", document.get("phone")),
+            ("Variété d’olives", document.get("variety") or load.get("variety")),
+            ("Olives (kg)", load.get("olive_kg")),
+            ("Huile (L)", load.get("oil_liters")),
+            ("Code de réception", document.get("load_code")),
+            ("Facture de trituration", document.get("number") or movement.get("source_document_number")),
+            ("Date de facture", document.get("day") or document.get("created_at")),
+        )
+
+    # Safe generic fallback for future source types or missing linked documents.
+    # Never expose internal UUIDs, account IDs, or raw database field names.
+    for movement in rows:
+        if not movement.get("source_details"):
+            movement["source_details"] = detail_items(
+                ("Tiers", movement.get("source_party_name_snapshot")),
+                ("Document source", movement.get("source_document_number")),
+                ("Référence externe", movement.get("external_reference")),
+            )
     return {
         "rows": _safe(rows),
         "total_count": total_count,
