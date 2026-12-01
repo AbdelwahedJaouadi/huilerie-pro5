@@ -21,12 +21,16 @@ const list = async (path: string): Promise<Row[]> => {
   }
   throw new Error("Extraction trop volumineuse; réduire la période.");
 };
+function PaymentTable({rows,empty}:{rows:Row[];empty:string}){
+ return <Card><CardHeader><CardTitle className="text-base">Paiements, encaissements et règlements</CardTitle></CardHeader><CardContent><div className="overflow-x-auto"><table className="w-full min-w-[720px] text-sm"><thead><tr className="border-b bg-stone-50 text-left text-xs text-stone-600">{["Date","Type","Document","Tiers","Montant (TND)","Mode / état"].map(h=><th key={h} className="px-3 py-2">{h}</th>)}</tr></thead><tbody>{rows.length?rows.map((r,i)=><tr key={String(r.key||i)} className="border-b last:border-0"><td className="px-3 py-2.5">{r.date||"—"}</td><td className="px-3 py-2.5 font-medium">{r.kind}</td><td className="px-3 py-2.5 font-mono text-xs">{r.code}</td><td className="px-3 py-2.5">{r.party}</td><td className="px-3 py-2.5 text-right tabular-nums">{r.amount}</td><td className="px-3 py-2.5">{[r.method,r.status].filter(x=>x&&x!=="—").join(" · ")||"—"}</td></tr>):<tr><td colSpan={6} className="py-8 text-center text-stone-500">{empty}</td></tr>}</tbody></table></div></CardContent></Card>;
+}
 function DataTable({title,rows,headers,empty}:{title:string;rows:Row[];headers:string[];empty:string}){
  return <Card><CardHeader><CardTitle className="text-base">{title}</CardTitle></CardHeader><CardContent><div className="overflow-x-auto"><table className="w-full min-w-[760px] text-sm"><thead><tr className="border-b bg-stone-50 text-left text-xs text-stone-600">{headers.map(h=><th key={h} className="px-3 py-2">{h}</th>)}</tr></thead><tbody>{rows.length?rows.map((r,i)=><tr key={String(r.key||r.id||i)} className="border-b last:border-0"><td className="px-3 py-2.5">{r.date||"—"}</td><td className="px-3 py-2.5 font-medium">{r.kind||"—"}</td><td className="px-3 py-2.5 font-mono text-xs">{r.code||"—"}</td><td className="px-3 py-2.5">{r.party||"—"}</td><td className="px-3 py-2.5 text-right tabular-nums">{r.quantity??"—"} {r.unit||""}</td><td className="px-3 py-2.5 text-right tabular-nums">{r.amount??"—"}</td><td className="px-3 py-2.5">{r.status||"—"}</td></tr>):<tr><td colSpan={7} className="py-8 text-center text-stone-500">{empty}</td></tr>}</tbody></table></div></CardContent></Card>;
 }
 export default function TraceabilityAuditReport({lang}:{lang:string}){
  const ar=lang==="ar"; const [start,setStart]=useState(""); const [end,setEnd]=useState("");
  const within=(r:Row)=>{const d=dateOf(r);return (!start||(d&&d>=start))&&(!end||(d&&d<=end));};
+ const accountingQuery=useQuery({queryKey:["audit-trace","accounting",start,end],queryFn:()=>apiGet<Row>(`/accounting/overview${start||end?`?${new URLSearchParams({...(start?{start_date:start}:{}),...(end?{end_date:end}:{})}).toString()}: ""}`),staleTime:30000});
  const loads=useQuery({queryKey:["audit-trace","loads"],queryFn:()=>apiGet<Row[]>("/loads?q=&status="),staleTime:30000});
  const invoices=useQuery({queryKey:["audit-trace","invoices"],queryFn:()=>apiGet<Row[]>("/invoices"),staleTime:30000});
  const purchases=useQuery({queryKey:["audit-trace","purchases"],queryFn:()=>list("/commercial/v1/olive-purchases"),staleTime:30000});
@@ -47,9 +51,19 @@ export default function TraceabilityAuditReport({lang}:{lang:string}){
   (sales.data||[]).filter(within).forEach(x=>{const b=buyerById.get(String(x.buyer_id||""));rows.push({date:dateOf(x),kind:ar?"بيع":"Vente",code:first(x,["document_number","sale_number","id"]),party:first(b||{},["name"])!=="—"?first(b||{},["name"]):first(x,["buyer_name","customer_name"]),quantity:fmt(qty(x,["quantity_liters","total_quantity_liters","shipped_quantity_liters"]),3),unit:"L",amount:x.total_amount_dt!=null?money(x.total_amount_dt):x.total_amount!=null?money(x.total_amount):"—",status:first(x,["status"]),key:x.id});});
   return rows.sort((a,b)=>String(b.date).localeCompare(String(a.date)));
  },[purchases.data,production.data,transfers.data,sales.data,supplierById,buyerById,start,end,ar]);
+ const paymentRows=useMemo(()=>{
+  const d=accountingQuery.data||{}; const rows:Row[]=[];
+  const add=(items:Row[],kind:string,partyKeys:string[],refKeys:string[])=>items.filter(within).forEach(x=>rows.push({date:dateOf(x),kind,code:first(x,refKeys),party:first(x,partyKeys),amount:money(first(x,["amount_tnd","amount_dt","amount","paid_amount"])),method:first(x,["payment_method","method"]),status:first(x,["reconciliation_status","settlement_status","status"]),key:x.id||x.payment_id}));
+  add(d.traditional_invoice_payments||[],"Encaissement trituration",["client_name","client"],["invoice_number","document_number","invoice_id"]);
+  add(d.commercial_sale_payments||[],"Encaissement vente GS",["buyer_name","customer_name","client_name"],["invoice_number","document_number","sale_number"]);
+  add(d.supplier_olive_purchase_payments||[],"Règlement achat fournisseur",["supplier_name","supplier"],["purchase_number","document_number"]);
+  add(d.customer_olive_purchase_payments||[],"Paiement achat olives client",["customer_name","client_name"],["purchase_number","document_number","payment_number"]);
+  add(d.customer_oil_purchase_payments||[],"Paiement achat huile client",["customer_name","client_name"],["purchase_number","document_number","payment_number"]);
+  return rows.sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+ },[accountingQuery.data,start,end]);
  const missingInvoice=loadRows.filter(x=>!x.invoice&&x.status!=="cancelled");
- const loading=[loads,invoices,purchases,production,transfers,sales,suppliers,buyers].some(x=>x.isLoading);
- const error=[loads,invoices,purchases,production,transfers,sales,suppliers,buyers].some(x=>x.isError);
+ const loading=[loads,invoices,purchases,production,transfers,sales,suppliers,buyers,accountingQuery].some(x=>x.isLoading);
+ const error=[loads,invoices,purchases,production,transfers,sales,suppliers,buyers,accountingQuery].some(x=>x.isError);
  const exportCsv=()=>{const headers=["Date","Opération","Document","Tiers / emplacement","Quantité","Unité","Montant TND","Statut"];const rows=[...loadRows,...physicalRows].map(x=>[x.date,x.kind,x.code,x.party,x.quantity,x.unit,x.amount,x.status]);const csv=[headers,...rows].map(r=>r.map(v=>`"${String(v??"").replace(/"/g,'""')}"`).join(";")).join("\r\n");const blob=new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="rapport-general-tracabilite-audit.csv";a.click();URL.revokeObjectURL(url);};
  return <div className="space-y-5" dir={ar?"rtl":"ltr"}>
   <div className="flex flex-wrap items-end justify-between gap-3 rounded-xl border bg-stone-50 p-4 no-print">
@@ -61,7 +75,9 @@ export default function TraceabilityAuditReport({lang}:{lang:string}){
   {missingInvoice.length>0&&<div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900"><div className="flex items-center gap-2 font-semibold"><AlertTriangle className="size-4"/>{ar?"حمولات بدون فاتورة مرتبطة":"Réceptions sans facture liée"}</div><p className="mt-1">{missingInvoice.length} — {ar?"هذه ملاحظة ربط آلي فقط، تحقق من المستندات قبل اعتبارها خطأ.":"Signal de liaison automatique : vérifier les documents avant de conclure à une anomalie."}</p></div>}
   <DataTable title={ar?"تتبع الحمولات والفواتير":"Traçabilité des réceptions et factures de trituration"} rows={loadRows} headers={[ar?"التاريخ":"Date",ar?"العملية":"Opération",ar?"الكود":"Code",ar?"الحريف":"Client",ar?"الكمية":"Quantité",ar?"المبلغ":"Montant",ar?"الحالة":"Statut"]} empty={loading?(ar?"جار التحميل…":"Chargement…"):(ar?"لا توجد عمليات":"Aucune opération")}/>
   <DataTable title={ar?"شراء الزيتون والإنتاج والتحويلات والبيع":"Achats, production, transferts et ventes GS"} rows={physicalRows} headers={[ar?"التاريخ":"Date",ar?"العملية":"Opération",ar?"المرجع":"Document",ar?"الطرف / الموقع":"Tiers / emplacement",ar?"الكمية":"Quantité",ar?"المبلغ":"Montant",ar?"الحالة":"Statut"]} empty={loading?(ar?"جار التحميل…":"Chargement…"):(ar?"لا توجد عمليات":"Aucune opération")}/>
+  <PaymentTable rows={paymentRows} empty={loading?(ar?"جار تحميل المدفوعات…":"Chargement des paiements…"):(ar?"لا توجد دفعات في الفترة":"Aucun paiement sur la période")}/>
   <Card><CardHeader><CardTitle className="text-base">{ar?"تفاصيل تقرير التسيير التجاري":"Détail du rapport de gestion commerciale"}</CardTitle></CardHeader><CardContent><CommercialReports lang={lang}/></CardContent></Card>
+  {!(start||end)&&<div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">{ar?"للحصول على استخراج محاسبي كامل للفترة، حدّد تاريخ البداية والنهاية. دون تحديد فترة قد يعرض ملخص المحاسبة أحدث السجلات فقط.":"Pour un extrait comptable complet sur une période, sélectionnez les dates de début et de fin. Sans période, l’aperçu comptable peut être limité aux opérations récentes."}</div>}
   <div className="rounded-lg border bg-slate-50 p-3 text-xs text-slate-600"><ShieldCheck className="mb-1 inline size-4"/> {ar?"تقرير قراءة فقط. يعرض المستندات والحقول التي توفرها المصادر الحالية. لا يُعد إثباتاً للمطابقة المحاسبية النهائية، ويجب مراجعة الروابط الناقصة والمبالغ مقابل المستند الأصلي.":"Rapport en lecture seule. Il restitue les documents et champs disponibles dans les sources. Il ne certifie pas à lui seul le rapprochement comptable final : contrôler les liens manquants et les montants avec les pièces originales."}</div>
  </div>;
 }
