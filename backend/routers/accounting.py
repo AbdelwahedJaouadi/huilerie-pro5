@@ -1069,14 +1069,14 @@ def _accounting_decimal(value: Any) -> Decimal:
 
 def _daily_event(events: list[dict], *, day: str | None, category: str,
                  label: str, reference: str, amount: Any, kind: str,
-                 detail: str = "") -> None:
+                 detail: str = "", source_name: str = "") -> None:
     value = _accounting_decimal(amount).quantize(Decimal("0.001"))
     if not day or value == 0:
         return
     events.append({
         "date": day, "category": category, "label": label,
-        "reference": reference or "—", "amount": format(value, "f"),
-        "kind": kind, "detail": detail,
+        "reference": reference or "—", "source_name": source_name,
+        "amount": format(value, "f"), "kind": kind, "detail": detail,
     })
 
 
@@ -1223,10 +1223,10 @@ async def accounting_daily_situation(
         label = expense_doc.get("description", "Dépense")
         _daily_event(events, day=expense_day, category="Dépense", label=label,
                      reference=expense_doc.get("id", ""), amount=expense_doc.get("amount_tnd"),
-                     kind="expense", detail=expense_doc.get("beneficiary", ""))
+                     kind="expense", detail=expense_doc.get("beneficiary", ""), source_name=label)
         _daily_event(events, day=expense_day, category="Dépense", label=label,
                      reference=expense_doc.get("id", ""), amount=expense_doc.get("amount_tnd"),
-                     kind="disbursement", detail=expense_doc.get("payment_method", ""))
+                     kind="disbursement", detail=expense_doc.get("payment_method", ""), source_name=label)
 
     events.sort(key=lambda item: (item["date"], item["category"], item["reference"]))
     day_events = [item for item in events if period_start.isoformat() <= item["date"] <= period_end.isoformat()]
