@@ -8,7 +8,7 @@ import { CalendarDays, Printer, RefreshCw, TrendingDown, TrendingUp, Wallet, Ale
 
 type DailyEvent = {
   date: string; category: string; label: string; reference: string;
-  amount: string; kind: string; detail?: string;
+  amount: string; kind: string; detail?: string; source_name?: string;
 };
 type ComparisonDay = { date: string; revenue: string; expense: string; net: string };
 type DailyReport = {
@@ -57,7 +57,7 @@ const fromMillis = (value: bigint) => {
   const abs = value < 0n ? -value : value;
   return `${sign}${abs / 1000n}.${String(abs % 1000n).padStart(3, "0")}`;
 };
-type CombinedLine = { reference: string; category: string; label: string; dates: string[]; revenue: bigint; receipt: bigint; expense: bigint; disbursement: bigint };
+type CombinedLine = { reference: string; displayReference: string; category: string; label: string; dates: string[]; revenue: bigint; receipt: bigint; expense: bigint; disbursement: bigint };
 const combineByReference = (primary: DailyEvent[], secondary: DailyEvent[], primaryKind: "revenue" | "expense") => {
   const lines = new Map<string, CombinedLine>();
   const add = (event: DailyEvent, side: "primary" | "secondary") => {
@@ -65,7 +65,7 @@ const combineByReference = (primary: DailyEvent[], secondary: DailyEvent[], prim
     const key = reference ? `ref:${reference}` : `event:${event.date}:${event.category}:${event.label}:${event.kind}`;
     let line = lines.get(key);
     if (!line) {
-      line = { reference: reference || "—", category: event.category || "—", label: event.label || "—", dates: [], revenue: 0n, receipt: 0n, expense: 0n, disbursement: 0n };
+      line = { reference: reference || "—", displayReference: event.source_name?.trim() || reference || "—", category: event.category || "—", label: event.label || "—", dates: [], revenue: 0n, receipt: 0n, expense: 0n, disbursement: 0n };
       lines.set(key, line);
     }
     if (event.date && !line.dates.includes(event.date)) line.dates.push(event.date);
@@ -187,7 +187,7 @@ export default function SituationJournaliere() {
             {group.rows.length === 0 ? <p className="rounded-lg bg-stone-50 p-3 text-sm text-stone-500">{ar ? "لا توجد عمليات في هذا القسم." : "Aucune opération pour cette rubrique."}</p> :
               <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-sm">
                 <thead><tr className="border-b text-left text-xs text-stone-500"><th className="px-2 py-2">{ar ? "التاريخ" : "Date"}</th><th className="px-2 py-2">{ar ? "العملية" : "Opération"}</th><th className="px-2 py-2">{ar ? "المرجع" : "Référence"}</th><th className="px-2 py-2 text-right">{group.left}</th><th className="px-2 py-2 text-right">{group.right}</th></tr></thead>
-                <tbody>{group.rows.map((line,index)=><tr key={`${line.reference}-${index}`} className="border-b last:border-0"><td className="px-2 py-2 whitespace-nowrap">{line.dates.join(" / ") || "—"}</td><td className="px-2 py-2">{line.category}<span className="block text-xs text-stone-500">{line.label}</span></td><td className="px-2 py-2">{line.reference}</td><td className="px-2 py-2 text-right tabular-nums">{amount(fromMillis(line[group.leftKey]))}</td><td className="px-2 py-2 text-right font-semibold tabular-nums">{amount(fromMillis(line[group.rightKey]))}</td></tr>)}
+                <tbody>{group.rows.map((line,index)=><tr key={`${line.reference}-${index}`} className="border-b last:border-0"><td className="px-2 py-2 whitespace-nowrap">{line.dates.join(" / ") || "—"}</td><td className="px-2 py-2">{line.category}<span className="block text-xs text-stone-500">{line.label}</span></td><td className="px-2 py-2">{line.displayReference}</td><td className="px-2 py-2 text-right tabular-nums">{amount(fromMillis(line[group.leftKey]))}</td><td className="px-2 py-2 text-right font-semibold tabular-nums">{amount(fromMillis(line[group.rightKey]))}</td></tr>)}
                 <tr className="border-t-2 font-bold"><td className="px-2 py-2" colSpan={3}>{ar ? "المجموع" : "Total"}</td><td className="px-2 py-2 text-right tabular-nums">{amount(fromMillis(group.rows.reduce((sum,line)=>sum+line[group.leftKey],0n)))}</td><td className="px-2 py-2 text-right tabular-nums">{amount(fromMillis(group.rows.reduce((sum,line)=>sum+line[group.rightKey],0n)))}</td></tr>
                 </tbody>
               </table></div>}
