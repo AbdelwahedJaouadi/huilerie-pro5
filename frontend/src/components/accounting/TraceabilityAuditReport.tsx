@@ -30,7 +30,7 @@ function DataTable({title,rows,headers,empty}:{title:string;rows:Row[];headers:s
 export default function TraceabilityAuditReport({lang}:{lang:string}){
  const ar=lang==="ar"; const [start,setStart]=useState(""); const [end,setEnd]=useState("");
  const within=(r:Row)=>{const d=dateOf(r);return (!start||(d&&d>=start))&&(!end||(d&&d<=end));};
- const accountingQuery=useQuery({queryKey:["audit-trace","accounting",start,end],queryFn:()=>apiGet<Row>(`/accounting/overview${start||end?`?${new URLSearchParams({...(start?{start_date:start}:{}),...(end?{end_date:end}:{})}).toString()}: ""}`),staleTime:30000});
+ const accountingQuery=useQuery({queryKey:["audit-trace","accounting",start,end],queryFn:()=>{const params=new URLSearchParams({...(start?{start_date:start}:{}),...(end?{end_date:end}:{})});const suffix=start||end?`?${params.toString()}`:"";return apiGet<Row>(`/accounting/overview${suffix}`);},staleTime:30000});
  const loads=useQuery({queryKey:["audit-trace","loads"],queryFn:()=>apiGet<Row[]>("/loads?q=&status="),staleTime:30000});
  const invoices=useQuery({queryKey:["audit-trace","invoices"],queryFn:()=>apiGet<Row[]>("/invoices"),staleTime:30000});
  const purchases=useQuery({queryKey:["audit-trace","purchases"],queryFn:()=>list("/commercial/v1/olive-purchases"),staleTime:30000});
