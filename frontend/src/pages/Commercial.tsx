@@ -341,6 +341,17 @@ export default function Commercial({ embeddedStockView }: { embeddedStockView?: 
   const [saleTankId, setSaleTankId] = useState("");
   const [saleQuantity, setSaleQuantity] = useState("");
   const [saleUnitPrice, setSaleUnitPrice] = useState("");
+  const saleQuantityNumber = Number(saleQuantity);
+  const salePriceMillimes = parseMillimesInteger(saleUnitPrice);
+  const saleTotalTnd = saleQuantityNumber > 0 && Number.isFinite(saleQuantityNumber)
+    && Number.isSafeInteger(salePriceMillimes) && salePriceMillimes > 0
+    ? Math.round(saleQuantityNumber * salePriceMillimes) / 1000
+    : null;
+  const saleTotalDisplay = saleTotalTnd === null
+    ? null
+    : new Intl.NumberFormat(lang === "ar" ? "ar-TN" : "fr-TN", {
+        minimumFractionDigits: 3, maximumFractionDigits: 3,
+      }).format(saleTotalTnd);
   const [saleNotes, setSaleNotes] = useState("");
   const [saleIdempotencyKey, setSaleIdempotencyKey] = useState(() => crypto.randomUUID());
   const [returnSaleId, setReturnSaleId] = useState("");
@@ -3304,7 +3315,7 @@ export default function Commercial({ embeddedStockView }: { embeddedStockView?: 
           <form className="grid gap-3 md:grid-cols-3" onSubmit={(e) => { e.preventDefault(); createSale.mutate(); }}>
             <label className="grid gap-1 text-sm font-medium">{salesText.saleDate}<input required type="date" value={saleDate} onChange={(e) => { setSaleIdempotencyKey(crypto.randomUUID()); setSaleDate(e.target.value); }} className="h-10 rounded-lg border bg-background px-3 font-normal" /></label>
             <label className="grid gap-1 text-sm font-medium">{salesText.selectBuyer}<select required value={saleBuyerId} onChange={(e) => { setSaleIdempotencyKey(crypto.randomUUID()); setSaleBuyerId(e.target.value); }} className="h-10 rounded-lg border bg-background px-3 font-normal"><option value="">—</option>{(buyers.data ?? []).filter((buyer) => buyer.active).map((buyer) => <option key={buyer.id} value={buyer.id}>{buyer.name}</option>)}</select></label>
-            <label className="grid gap-1 text-sm font-medium">{salesText.selectTank}<select required value={saleTankId} onChange={(e) => { setSaleIdempotencyKey(crypto.randomUUID()); setSaleTankId(e.target.value); }} className="h-10 rounded-lg border bg-background px-3 font-normal"><option value="">{saleTankOptions.length ? "—" : salesText.noSaleTank}</option>{saleTankOptions.map(({ locationId, tank, quantity }) => <option key={locationId} value={locationId}>{tank?.code ?? locationId} · {number(quantity)} L</option>)}</select></label>
+            <label className="grid gap-1 text-sm font-medium">{salesText.selectTank}<select required value={saleTankId} onChange={(e) => { setSaleIdempotencyKey(crypto.randomUUID()); setSaleTankId(e.target.value); }} className="h-10 rounded-lg border bg-background px-3 font-normal"><option value="">{saleTankOptions.length ? "—" : salesText.noSaleTank}</option>{saleTankOptions.map(({ locationId, tank, quantity }) => <option key={locationId} value={locationId}>{tank?.code ?? locationId} · {number(quantity)} L</option>)}</select>{saleTotalDisplay !== null && <p aria-live="polite" className="pt-1 text-sm font-bold text-green-700">{lang === "ar" ? "المجموع التقديري" : "Total estimé"} : {saleTotalDisplay} {lang === "ar" ? "د.ت" : "TND"}</p>}</label>
             <label className="grid gap-1 text-sm font-medium">{salesText.saleQty}<input required type="number" min="0.001" step="0.001" max={saleTankOptions.find((option) => option.locationId === saleTankId)?.quantity ?? undefined} value={saleQuantity} onChange={(e) => { setSaleIdempotencyKey(crypto.randomUUID()); setSaleQuantity(e.target.value); }} className="h-10 rounded-lg border bg-background px-3 font-normal" /></label>
             <label className="grid gap-1 text-sm font-medium">{salesText.salePrice}<input required type="text" inputMode="numeric" placeholder="1200" value={saleUnitPrice} onChange={(e) => { setSaleIdempotencyKey(crypto.randomUUID()); setSaleUnitPrice(e.target.value); }} className="h-10 rounded-lg border bg-background px-3 font-normal" /></label>
             <label className="grid gap-1 text-sm font-medium md:col-span-3">{l.notes}<input maxLength={1000} value={saleNotes} onChange={(e) => { setSaleIdempotencyKey(crypto.randomUUID()); setSaleNotes(e.target.value); }} className="h-10 rounded-lg border bg-background px-3 font-normal" /></label>
