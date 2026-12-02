@@ -9,6 +9,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiDelete, apiGet, apiPost } from "@/lib/api";
 import { fmtMoney, useI18n } from "@/lib/i18n";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { StatCard, type Tone } from "@/components/shared";
 import { RefreshCw, TrendingUp, Wallet, Package, AlertTriangle, ReceiptText, Plus, Trash2, Printer, type LucideIcon } from "lucide-react";
 
@@ -237,12 +238,12 @@ export default function Comptabilite() {
 
     </div>
 
-    <div className="flex flex-wrap gap-2 border-b border-stone-200 pb-3 no-print">
-      <button type="button" onClick={() => setActiveTab("overview")} className={`rounded-lg px-4 py-2 text-sm font-semibold ${activeTab === "overview" ? "bg-emerald-700 text-white" : "bg-stone-100 text-stone-700 hover:bg-stone-200"}`}>{ar ? "نظرة عامة" : "Vue générale"}</button>
-      <button type="button" onClick={() => setActiveTab("daily")} className={`rounded-lg px-4 py-2 text-sm font-semibold ${activeTab === "daily" ? "bg-emerald-700 text-white" : "bg-stone-100 text-stone-700 hover:bg-stone-200"}`}>{ar ? "الوضعية اليومية" : "Situation journalière"}</button>
-      <button type="button" onClick={() => setActiveTab("reconciliation")} className={`rounded-lg px-4 py-2 text-sm font-semibold ${activeTab === "reconciliation" ? "bg-emerald-700 text-white" : "bg-stone-100 text-stone-700 hover:bg-stone-200"}`}>{ar ? "التسوية المحاسبية" : "Rapprochement"}</button>
-      <button type="button" onClick={() => setActiveTab("treasury")} className={`rounded-lg px-4 py-2 text-sm font-semibold ${activeTab === "treasury" ? "bg-emerald-700 text-white" : "bg-stone-100 text-stone-700 hover:bg-stone-200"}`}>{ar ? "الخزينة والبنوك" : "Trésorerie/Caisse"}</button>
-      <button type="button" onClick={() => setActiveTab("audit")} className={`rounded-lg px-4 py-2 text-sm font-semibold ${activeTab === "audit" ? "bg-emerald-700 text-white" : "bg-stone-100 text-stone-700 hover:bg-stone-200"}`}>{ar ? "تقرير التتبع والتدقيق" : "Traçabilité et audit"}</button>
+    <div role="tablist" aria-label={ar ? "أقسام المحاسبة" : "Sections de comptabilité"} className="flex flex-wrap gap-2 rounded-xl border border-stone-200 bg-white p-2 shadow-sm no-print">
+      <Button type="button" role="tab" aria-selected={activeTab === "overview"} variant={activeTab === "overview" ? "default" : "outline"} onClick={() => setActiveTab("overview")}>{ar ? "نظرة عامة" : "Vue générale"}</Button>
+      <Button type="button" role="tab" aria-selected={activeTab === "daily"} variant={activeTab === "daily" ? "default" : "outline"} onClick={() => setActiveTab("daily")}>{ar ? "الوضعية اليومية" : "Situation journalière"}</Button>
+      <Button type="button" role="tab" aria-selected={activeTab === "reconciliation"} variant={activeTab === "reconciliation" ? "default" : "outline"} onClick={() => setActiveTab("reconciliation")}>{ar ? "التسوية المحاسبية" : "Rapprochement"}</Button>
+      <Button type="button" role="tab" aria-selected={activeTab === "treasury"} variant={activeTab === "treasury" ? "default" : "outline"} onClick={() => setActiveTab("treasury")}>{ar ? "الخزينة والبنوك" : "Trésorerie/Caisse"}</Button>
+      <Button type="button" role="tab" aria-selected={activeTab === "audit"} variant={activeTab === "audit" ? "default" : "outline"} onClick={() => setActiveTab("audit")}>{ar ? "تقرير التتبع والتدقيق" : "Traçabilité et audit"}</Button>
     </div>
 
     {activeTab === "overview" && <>
