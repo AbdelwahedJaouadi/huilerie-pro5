@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiGet, apiPost } from "@/lib/api";
 import { fmtMoney, useI18n } from "@/lib/i18n";
@@ -34,6 +34,8 @@ export default function TreasuryMovements(){
   const [selectedCheque,setSelectedCheque]=useState<Movement|null>(null); const [encashmentDate,setEncashmentDate]=useState(new Date().toISOString().slice(0,10));
   const [bankReference,setBankReference]=useState(""); const [statementVerified,setStatementVerified]=useState(false);
   const accountQuery=useQuery({queryKey:["accounting-treasury-accounts"],queryFn:()=>apiGet<{accounts:Account[]}>("/accounting/treasury/accounts"),staleTime:30000});
+  const expenseSyncMutation=useMutation({mutationFn:()=>apiPost<{created:number;unresolved_count:number;unresolved_expense_ids:string[]}>("/accounting/treasury/expenses/sync",{}),onSuccess:()=>{void qc.invalidateQueries({queryKey:["accounting-treasury-movement-register"]});void qc.invalidateQueries({queryKey:["accounting-treasury-accounts"]});}});
+  useEffect(()=>{expenseSyncMutation.mutate();},[]);
   const previewQuery=useQuery({queryKey:["accounting-treasury-movement-preview"],queryFn:()=>apiGet<Preview>("/accounting/treasury/movement-preview?limit=200"),staleTime:15000});
   const params=new URLSearchParams({limit:"200",offset:"0"}); if(accountId)params.set("account_id",accountId); if(direction)params.set("direction",direction); if(status&&!status.startsWith("PROPOSAL_"))params.set("settlement_status",status); if(startDate)params.set("start_date",startDate); if(endDate)params.set("end_date",endDate);
   const registerQuery=useQuery({queryKey:["accounting-treasury-movement-register",accountId,direction,status,startDate,endDate],queryFn:()=>apiGet<RegisterResponse>(`/accounting/treasury/movements?${params.toString()}`),staleTime:10000});
@@ -58,6 +60,7 @@ export default function TreasuryMovements(){
   const preview=previewQuery.data, register=registerQuery.data;
   return <Card data-testid="treasury-movements-unified">
     <CardHeader><CardTitle className="text-base">{ar?"حركات الخزينة":"Mouvements de trésorerie"}</CardTitle><CardDescription>{ar?"المقترحات والحركات المسجّلة في جدول واحد · الموسم":"Propositions et mouvements enregistrés dans un tableau unique · saison"} {register.active_season}</CardDescription></CardHeader>
+    <CardContent className="space-y-4">{expenseSyncMutation.isError&&<p className="mb-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{ar?"تعذّرت مزامنة المصاريف القديمة مع الخزينة.":"La synchronisation des anciennes dépenses avec la trésorerie a échoué."}</p>}{expenseSyncMutation.data?.unresolved_count>0&&<p className="mb-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{ar?`تعذّر ربط ${expenseSyncMutation.data.unresolved_count} مصروفاً لعدم تحديد حساب خزينة مناسب.`:`${expenseSyncMutation.data.unresolved_count} dépense(s) ancienne(s) restent à associer : compte de trésorerie non déterminé.`}</p>}
     <CardContent className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         <label className="grid gap-1 text-xs font-medium text-stone-600"><span>Compte</span><select value={accountId} onChange={e=>setAccountId(e.target.value)} className="rounded-lg border bg-white px-3 py-2 text-sm"><option value="">{ar?"كل الحسابات":"Tous les comptes"}</option>{(accountQuery.data?.accounts||[]).map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
