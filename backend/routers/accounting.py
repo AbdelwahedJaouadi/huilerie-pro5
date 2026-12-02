@@ -905,6 +905,94 @@ async def confirm_treasury_cheque_encashment(
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
+@router.post("/treasury/expenses/sync")
+async def sync_accounting_expense_treasury_movements(user: dict = Depends(require_admin)):
+    """Idempotently backfill treasury outflows for previously saved accounting expenses."""
+    season = await active_season()
+    season_code = season_prefix(season)
+    actor_id = _treasury_actor(user)
+    accounts = await db.accounting_treasury_accounts.find(
+        {"active": True, "currency": "TND"}, {"_id": 0}
+    ).to_list(500)
+    expenses = await db.accounting_expenses.find({"season": season}, {"_id": 0}).to_list(None)
+    created = 0
+    unresolved: list[str] = []
+    for expense in expenses:
+        source_id = str(expense.get("id") or "")
+        if not source_id:
+            continue
+        existing = await db.accounting_treasury_movements.find_one(
+            {"season_code": season_code, "source_type": "ACCOUNTING_EXPENSE", "source_id": source_id},
+            {"_id": 0, "id": 1},
+        )
+        if existing:
+            continue
+        method = str(expense.get("payment_method") or "CASH").upper()
+        required_type = "CASH" if method == "CASH" else "BANK" if method in {"BANK_TRANSFER", "CHEQUE"} else None
+        account = next((a for a in accounts if a.get("id") == expense.get("treasury_account_id")), None)
+        choices = [a for a in accounts if not required_type or a.get("account_type") == required_type]
+        primary_cash = next((a for a in choices if a.get("account_type") == "CASH" and _treasury_name_key(a.get("name", "")) == "caisse principale"), None)
+        if account is None:
+            if method == "CASH" or method == "OTHER":
+                account = primary_cash or (choices[0] if len(choices) == 1 else None)
+            elif len(choices) == 1:
+                account = choices[0]
+        if not account or (required_type and account.get("account_type") != required_type):
+            unresolved.append(source_id)
+            continue
+        try:
+            amount = Decimal(str(expense.get("amount_tnd") or "0"))
+            expense_day = date.fromisoformat(str(expense.get("expense_date") or ""))
+        except (ValueError, InvalidOperation):
+            unresolved.append(source_id)
+            continue
+        if not amount.is_finite() or amount <= 0:
+            unresolved.append(source_id)
+            continue
+        now = datetime.now(timezone.utc)
+        settlement = {"CASH":"CASH_RECORDED","BANK_TRANSFER":"PENDING_BANK_CONFIRMATION","CHEQUE":"CHEQUE_CLEARED","OTHER":"PENDING_REVIEW"}.get(method, "PENDING_REVIEW")
+        movement_id = str(uuid4())
+        movement = {
+            "id": movement_id, "season_code": season_code, "source_type": "ACCOUNTING_EXPENSE",
+            "source_id": source_id,
+            "source_document_number": f"DEP-{expense_day.strftime('%Y%m%d')}-{source_id[:8].upper()}",
+            "source_party_name_snapshot": str(expense.get("beneficiary") or "—"),
+            "source_details": [
+                {"label":"Catégorie","value":str(expense.get("expense_type") or "")},
+                {"label":"Description","value":str(expense.get("description") or "")},
+                {"label":"Bénéficiaire","value":str(expense.get("beneficiary") or "—")},
+            ],
+            "movement_kind":"ACCOUNTING_EXPENSE","direction":"OUT","movement_type":"DISBURSEMENT",
+            "account_id":account["id"],"account_name_snapshot":account.get("name"),
+            "account_type":account.get("account_type"),"amount_tnd":Decimal128(amount.quantize(Decimal("0.001"))),
+            "currency":"TND","movement_date":expense_day.isoformat(),"payment_method":method,
+            "external_reference":str(expense.get("notes") or "") or None,"settlement_status":settlement,
+            "reconciliation_status":"RECONCILED" if method in {"CASH","CHEQUE"} else "UNRECONCILED",
+            "opening_balance_applied":False,"gl_posting_status":"NOT_POSTED",
+            "recorded_by":actor_id,"recorded_at":now,
+        }
+        async def operation(session):
+            found = await db.accounting_treasury_movements.find_one(
+                {"season_code":season_code,"source_type":"ACCOUNTING_EXPENSE","source_id":source_id},
+                {"_id":0,"id":1},session=session,
+            )
+            if found:
+                return False
+            await db.accounting_treasury_movements.insert_one(movement,session=session)
+            await db.accounting_treasury_movement_events.insert_one({
+                "id":str(uuid4()),"movement_id":movement_id,"source_type":"ACCOUNTING_EXPENSE",
+                "source_id":source_id,"account_id":account["id"],
+                "action":"ACCOUNTING_EXPENSE_MOVEMENT_BACKFILLED","actor_user_id":actor_id,
+                "created_at":now,"details":{"direction":"OUT","amount_tnd":movement["amount_tnd"],
+                "currency":"TND","payment_method":method,"settlement_status":settlement,
+                "reconciliation_status":movement["reconciliation_status"]},
+            },session=session)
+            return True
+        if await run_transaction(operation):
+            created += 1
+    return {"created":created,"unresolved_count":len(unresolved),"unresolved_expense_ids":unresolved,"idempotent":True}
+
+
 @router.get("/treasury/movement-preview")
 async def treasury_movement_preview(limit: int = 100, user: dict = Depends(require_admin)):
     """Read-only proposals from mapped GS payment documents; never posts money movements."""
