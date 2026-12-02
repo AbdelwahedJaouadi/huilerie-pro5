@@ -194,6 +194,8 @@ function CommercialHeaderMenu({ lang }: { lang: string }) {
 function HeaderAppearanceMenu() {
   const { mode, setMode } = useTheme();
   const { lang } = useI18n();
+  const mill = useQuery({ queryKey: ["mill"], queryFn: () => apiGet<MillInfo>("/mill") });
+  const millLogo = mill.isError ? undefined : mill.data?.mill_logo;
   const ar = lang === "ar";
   const [open, setOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
@@ -269,10 +271,15 @@ function HeaderAppearanceMenu() {
             >
               <X className="size-4" />
             </button>
-            <div className="mx-auto mb-3 grid size-14 place-items-center rounded-2xl bg-[#1F3A24]">
-              <Droplets className="size-7 text-amber-400" />
+            <div className="mx-auto mb-3 grid size-16 place-items-center overflow-hidden rounded-2xl border border-stone-200 bg-white">
+              {millLogo ? (
+                <img src={millLogo} alt={mill.data?.mill_name || "Oro Verde"} data-testid="header-about-company-logo" className="size-full object-contain" />
+              ) : (
+                <Droplets className="size-7 text-[#1F3A24]" />
+              )}
             </div>
-            <h2 id="header-about-title" className="text-xl font-bold text-stone-900">Oro Verde</h2>
+            <h2 id="header-about-title" className="text-xl font-bold text-stone-900">{mill.data?.mill_name || "Oro Verde"}</h2>
+            <p className="mt-2 text-xs font-semibold tracking-wide text-stone-500" data-testid="header-about-creator">Created by ABDELWAHED JAOUADI</p>
             <p className="mt-1 text-sm font-semibold text-stone-600">{ar ? "إدارة معصرة الزيتون" : "Gestion de l’huilerie"}</p>
             <div className="mt-4 rounded-xl bg-stone-50 px-4 py-3 text-sm text-stone-700">
               <p>{ar ? "الإصدار: Pro5" : "Version : Pro5"}</p>
