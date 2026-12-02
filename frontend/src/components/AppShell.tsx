@@ -480,7 +480,7 @@ export default function AppShell() {
         </header>
         </div>
         <div aria-hidden="true" className="h-12" />
-        <main className="px-4 pb-32 pt-6 md:px-8 md:pt-8">
+        <main className={cn("px-4 pb-32 pt-6 md:px-8 md:pt-8", location.pathname === "/" && "bg-[#EAF3FF]")}>
           <Outlet />
         </main>
       </div>
