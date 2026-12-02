@@ -1062,6 +1062,7 @@ class ExpenseInput(BaseModel):
     expense_date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
     amount_tnd: str = Field(pattern=r"^\d{1,12}(?:\.\d{1,3})?$")
     payment_method: Literal["CASH", "BANK_TRANSFER", "CHEQUE", "OTHER"] = "CASH"
+    treasury_account_id: str | None = Field(default=None, max_length=100)
     beneficiary: str = Field(default="", max_length=160)
     notes: str = Field(default="", max_length=500)
 
@@ -1136,7 +1137,99 @@ async def list_accounting_expenses(
 
 @router.post("/expenses")
 async def create_accounting_expense(payload: ExpenseInput, user: dict = Depends(require_admin)):
-    return await _create_accounting_outflow("accounting_expenses", "expense_type", payload.expense_type, "expense_date", payload, user)
+    """Create the expense and its linked treasury outflow atomically."""
+    season = await active_season()
+    try:
+        datetime.strptime(payload.expense_date, "%Y-%m-%d")
+        amount = Decimal(payload.amount_tnd)
+    except (ValueError, InvalidOperation):
+        raise HTTPException(status_code=422, detail="Date ou montant invalide.")
+    if not amount.is_finite() or amount <= 0:
+        raise HTTPException(status_code=422, detail="Le montant doit être supérieur à zéro.")
+
+    required_type = "CASH" if payload.payment_method == "CASH" else "BANK" if payload.payment_method in {"BANK_TRANSFER", "CHEQUE"} else None
+    async def operation(session):
+        account = None
+        if payload.treasury_account_id:
+            account = await db.accounting_treasury_accounts.find_one(
+                {"id": payload.treasury_account_id, "active": True, "currency": "TND"},
+                {"_id": 0}, session=session,
+            )
+            if not account:
+                raise HTTPException(status_code=422, detail="Le compte de trésorerie sélectionné est absent, inactif ou non en TND.")
+        else:
+            account_filter = {"active": True, "currency": "TND"}
+            if required_type:
+                account_filter["account_type"] = required_type
+            choices = await db.accounting_treasury_accounts.find(account_filter, {"_id": 0}, session=session).to_list(100)
+            primary_cash = next((row for row in choices if row.get("account_type") == "CASH" and _treasury_name_key(row.get("name", "")) == "caisse principale"), None)
+            if payload.payment_method == "CASH":
+                account = primary_cash or (choices[0] if len(choices) == 1 else None)
+            elif payload.payment_method in {"BANK_TRANSFER", "CHEQUE"}:
+                account = choices[0] if len(choices) == 1 else None
+            else:
+                account = primary_cash or (choices[0] if len(choices) == 1 else None)
+        if not account:
+            raise HTTPException(status_code=422, detail="Sélectionnez un compte de trésorerie actif correspondant au mode de paiement.")
+        if required_type and account.get("account_type") != required_type:
+            raise HTTPException(status_code=422, detail="Le compte sélectionné ne correspond pas au mode de paiement.")
+
+        now = datetime.now(timezone.utc)
+        actor_id = _treasury_actor(user)
+        expense_id = str(uuid4())
+        record = {
+            "id": expense_id, "season": season, "expense_type": payload.expense_type,
+            "description": payload.description.strip(), "expense_date": payload.expense_date,
+            "amount_tnd": format(amount.quantize(Decimal("0.001")), "f"),
+            "payment_method": payload.payment_method, "treasury_account_id": account["id"],
+            "treasury_account_name_snapshot": account.get("name"),
+            "beneficiary": payload.beneficiary.strip(), "notes": payload.notes.strip(),
+            "created_at": now.isoformat(), "created_by": actor_id,
+        }
+        movement_id = str(uuid4())
+        method = payload.payment_method
+        settlement = {
+            "CASH": "CASH_RECORDED", "BANK_TRANSFER": "PENDING_BANK_CONFIRMATION",
+            "CHEQUE": "CHEQUE_CLEARED", "OTHER": "PENDING_REVIEW",
+        }[method]
+        movement = {
+            "id": movement_id, "season_code": season_prefix(season),
+            "source_type": "ACCOUNTING_EXPENSE", "source_id": expense_id,
+            "source_document_number": f"DEP-{payload.expense_date.replace('-', '')}-{expense_id[:8].upper()}",
+            "source_party_name_snapshot": payload.beneficiary.strip() or "—",
+            "source_details": [
+                {"label": "Catégorie", "value": payload.expense_type},
+                {"label": "Description", "value": payload.description.strip()},
+                {"label": "Bénéficiaire", "value": payload.beneficiary.strip() or "—"},
+            ],
+            "movement_kind": "ACCOUNTING_EXPENSE", "direction": "OUT",
+            "movement_type": "DISBURSEMENT", "account_id": account["id"],
+            "account_name_snapshot": account.get("name"), "account_type": account.get("account_type"),
+            "amount_tnd": Decimal128(amount.quantize(Decimal("0.001"))), "currency": "TND",
+            "movement_date": payload.expense_date, "payment_method": method,
+            "external_reference": payload.notes.strip() or None,
+            "settlement_status": settlement,
+            "reconciliation_status": "RECONCILED" if method in {"CASH", "CHEQUE"} else "UNRECONCILED",
+            "opening_balance_applied": False, "gl_posting_status": "NOT_POSTED",
+            "recorded_by": actor_id, "recorded_at": now,
+        }
+        await db.accounting_expenses.insert_one(record, session=session)
+        await db.accounting_treasury_movements.insert_one(movement, session=session)
+        await db.accounting_treasury_movement_events.insert_one({
+            "id": str(uuid4()), "movement_id": movement_id,
+            "source_type": "ACCOUNTING_EXPENSE", "source_id": expense_id,
+            "account_id": account["id"], "action": "ACCOUNTING_EXPENSE_MOVEMENT_RECORDED",
+            "actor_user_id": actor_id, "created_at": now,
+            "details": {
+                "expense_type": payload.expense_type, "description": payload.description.strip(),
+                "direction": "OUT", "amount_tnd": Decimal128(amount.quantize(Decimal("0.001"))),
+                "currency": "TND", "payment_method": method, "settlement_status": settlement,
+                "reconciliation_status": movement["reconciliation_status"],
+            },
+        }, session=session)
+        record.pop("_id", None)
+        return record
+    return _safe(await run_transaction(operation))
 
 
 @router.delete("/expenses/{record_id}")
