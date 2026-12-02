@@ -435,7 +435,7 @@ export default function AppShell() {
 
   return (
     <ThemeProvider userId={user.id}>
-    <div className="min-h-screen bg-[#F9F8F3]">
+    <div className="min-h-screen bg-[#EAF3FF]">
       <div>
         <div className={cn("group fixed inset-x-0 top-0 z-50", navRevealEnabled ? "h-3" : "")}>
         <header className={cn("app-topbar-header border-b border-stone-200/70 bg-[#F9F8F3]/95 shadow-sm backdrop-blur-none transition-opacity duration-700 ease-in-out motion-reduce:transition-none", navRevealEnabled ? "opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto" : "opacity-100")}>
@@ -480,7 +480,7 @@ export default function AppShell() {
         </header>
         </div>
         <div aria-hidden="true" className="h-12" />
-        <main className={cn("px-4 pb-32 pt-6 md:px-8 md:pt-8", location.pathname === "/" && "bg-[#EAF3FF]")}>
+        <main className="min-h-[calc(100vh-3rem)] bg-[#EAF3FF] px-4 pb-32 pt-6 md:px-8 md:pt-8">
           <Outlet />
         </main>
       </div>
