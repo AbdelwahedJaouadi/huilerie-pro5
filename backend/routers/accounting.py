@@ -915,6 +915,19 @@ async def sync_accounting_expense_treasury_movements(user: dict = Depends(requir
         {"active": True, "currency": "TND"}, {"_id": 0}
     ).to_list(500)
     expenses = await db.accounting_expenses.find({"season": season}, {"_id": 0}).to_list(None)
+    live_expense_ids = {str(row.get("id")) for row in expenses if row.get("id")}
+    # Remove stale expense-origin movements left by expenses deleted before cascade was implemented.
+    orphan_filter = {
+        "season_code": season_code, "source_type": "ACCOUNTING_EXPENSE",
+        "source_id": {"$nin": list(live_expense_ids)},
+    }
+    orphan_movements = await db.accounting_treasury_movements.find(
+        orphan_filter, {"_id": 0, "id": 1}
+    ).to_list(None)
+    orphan_ids = [row["id"] for row in orphan_movements if row.get("id")]
+    if orphan_ids:
+        await db.accounting_treasury_movement_events.delete_many({"movement_id": {"$in": orphan_ids}})
+        await db.accounting_treasury_movements.delete_many({"id": {"$in": orphan_ids}})
     created = 0
     unresolved: list[str] = []
     for expense in expenses:
@@ -990,7 +1003,7 @@ async def sync_accounting_expense_treasury_movements(user: dict = Depends(requir
             return True
         if await run_transaction(operation):
             created += 1
-    return {"created":created,"unresolved_count":len(unresolved),"unresolved_expense_ids":unresolved,"idempotent":True}
+    return {"created":created,"removed_orphan_movements":len(orphan_ids),"unresolved_count":len(unresolved),"unresolved_expense_ids":unresolved,"idempotent":True}
 
 
 @router.get("/treasury/movement-preview")
@@ -1322,7 +1335,29 @@ async def create_accounting_expense(payload: ExpenseInput, user: dict = Depends(
 
 @router.delete("/expenses/{record_id}")
 async def delete_accounting_expense(record_id: str, _: dict = Depends(require_admin)):
-    return await _delete_accounting_outflow("accounting_expenses", record_id, "Dépense")
+    """Delete an expense together with its linked treasury movement."""
+    season = await active_season()
+    season_code = season_prefix(season)
+    async def operation(session):
+        expense = await db.accounting_expenses.find_one(
+            {"id": record_id, "season": season}, {"_id": 0}, session=session
+        )
+        if not expense:
+            raise HTTPException(status_code=404, detail="Dépense introuvable pour la saison active.")
+        movement = await db.accounting_treasury_movements.find_one(
+            {"season_code": season_code, "source_type": "ACCOUNTING_EXPENSE", "source_id": record_id},
+            {"_id": 0, "id": 1}, session=session,
+        )
+        if movement:
+            await db.accounting_treasury_movement_events.delete_many(
+                {"movement_id": movement["id"]}, session=session
+            )
+            await db.accounting_treasury_movements.delete_one(
+                {"id": movement["id"]}, session=session
+            )
+        await db.accounting_expenses.delete_one({"id": record_id, "season": season}, session=session)
+        return {"ok": True, "deleted_treasury_movement": bool(movement)}
+    return await _safe(run_transaction(operation))
 
 
 def _accounting_day(value: Any) -> str | None:
