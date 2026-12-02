@@ -232,7 +232,7 @@ export default function Comptabilite() {
   return <div className="accounting-print-area mx-auto max-w-7xl space-y-6">\n    <style>{`@media print { @page { size: A4 landscape; margin: 10mm; } body * { visibility: hidden !important; } .accounting-print-area, .accounting-print-area * { visibility: visible !important; } .accounting-print-area { position: absolute !important; inset: 0 auto auto 0 !important; width: 100% !important; max-width: none !important; padding: 0 !important; margin: 0 !important; } .accounting-print-area .no-print, .accounting-print-area button, .accounting-print-area input, .accounting-print-area select, .accounting-print-area textarea { display: none !important; } .accounting-print-area .overflow-x-auto { overflow: visible !important; } .accounting-print-area table { min-width: 0 !important; width: 100% !important; font-size: 8px !important; } .accounting-print-area th, .accounting-print-area td { padding: 3px 4px !important; } .accounting-print-area .shadow-sm { box-shadow: none !important; } .accounting-print-area .rounded-lg { break-inside: avoid; } }`}</style>
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div>
-        <div className="flex items-center gap-2"><ReceiptText className="size-6 text-emerald-700" /><h1 className="text-2xl font-bold text-stone-900">{ar ? "المحاسبة" : "Comptabilité"}</h1></div>
+        
         <p className="mt-1 text-sm text-stone-500">{ar ? "عرض موحّد لـ Oro Verde والتسيير التجاري · الموسم الحالي:" : "Vue consolidée Oro Verde et Gestion Commerciale · saison active :"} {data.active_season} · {ar ? "للقراءة فقط" : "lecture seule"}</p>
       </div>
 
