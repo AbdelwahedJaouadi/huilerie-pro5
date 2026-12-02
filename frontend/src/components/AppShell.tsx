@@ -29,6 +29,8 @@ import {
   Check,
   ArrowLeft,
   CircleHelp,
+  Info,
+  X,
 } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -194,6 +196,7 @@ function HeaderAppearanceMenu() {
   const { lang } = useI18n();
   const ar = lang === "ar";
   const [open, setOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
   const options = [
     { value: "light" as const, label: ar ? "الوضع الفاتح" : "Mode clair", Icon: Sun },
     { value: "dark" as const, label: ar ? "الوضع الداكن" : "Mode sombre", Icon: Moon },
@@ -234,8 +237,54 @@ function HeaderAppearanceMenu() {
                 {mode === value && <Check className="size-4 text-indigo-700" />}
               </button>
             ))}
+            <div className="my-1 border-t border-stone-100" />
+            <button
+              type="button"
+              role="menuitem"
+              data-testid="header-about-menu-item"
+              onClick={() => { setOpen(false); setAboutOpen(true); }}
+              className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-start text-sm font-medium text-stone-700 transition-colors hover:bg-indigo-50 hover:text-indigo-900"
+            >
+              <Info className="size-4 shrink-0" />
+              <span>{ar ? "حول التطبيق" : "À propos"}</span>
+            </button>
           </div>
         </>
+      )}
+      {aboutOpen && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-stone-950/45 p-4" data-testid="header-about-overlay">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="header-about-title"
+            data-testid="header-about-dialog"
+            className="w-full max-w-sm rounded-2xl border border-stone-200 bg-white p-6 text-center shadow-2xl"
+          >
+            <button
+              type="button"
+              aria-label={ar ? "إغلاق" : "Fermer"}
+              data-testid="header-about-close"
+              onClick={() => setAboutOpen(false)}
+              className="float-end grid size-8 place-items-center rounded-lg text-stone-500 transition-colors hover:bg-stone-100 hover:text-stone-900"
+            >
+              <X className="size-4" />
+            </button>
+            <div className="mx-auto mb-3 grid size-14 place-items-center rounded-2xl bg-[#1F3A24]">
+              <Droplets className="size-7 text-amber-400" />
+            </div>
+            <h2 id="header-about-title" className="text-xl font-bold text-stone-900">Oro Verde</h2>
+            <p className="mt-1 text-sm font-semibold text-stone-600">{ar ? "إدارة معصرة الزيتون" : "Gestion de l’huilerie"}</p>
+            <div className="mt-4 rounded-xl bg-stone-50 px-4 py-3 text-sm text-stone-700">
+              <p>{ar ? "الإصدار: Pro5" : "Version : Pro5"}</p>
+            </div>
+            <p className="mt-4 text-xs text-stone-500">
+              © 2026 Oro Verde. {ar ? "جميع الحقوق محفوظة." : "Tous droits réservés."}
+            </p>
+            <Button type="button" onClick={() => setAboutOpen(false)} className="mt-5 w-full bg-[#1F3A24] text-white hover:bg-[#2C4A30]">
+              {ar ? "إغلاق" : "Fermer"}
+            </Button>
+          </div>
+        </div>
       )}
     </div>
   );
