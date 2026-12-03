@@ -485,7 +485,7 @@ export default function AppShell() {
       </div>
     );
   }
-  if (me.isError || !me.data) return <Navigate to="/login" replace />;
+  if (me.isError || !me.data) return <Navigate to="/login" replace state={{ from: `${location.pathname}${location.search}${location.hash}` }} />;
   const user = me.data;
   const isAdmin = user?.role === "admin";
 
