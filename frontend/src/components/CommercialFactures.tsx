@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -117,6 +117,7 @@ export default function CommercialFactures({ initialInvoiceId = "" }: { initialI
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
   const [selectedInvoiceId, setSelectedInvoiceId] = useState(initialInvoiceId);
+  const [printRequestedInvoiceId, setPrintRequestedInvoiceId] = useState("");
   const [editingInvoiceId, setEditingInvoiceId] = useState("");
   const [paymentAmount, setPaymentAmount] = useState("");
   const [paymentDate, setPaymentDate] = useState(new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Tunis" }));
@@ -158,6 +159,20 @@ export default function CommercialFactures({ initialInvoiceId = "" }: { initialI
   }, [buyerInvoices, buyers, search, start, end, paymentStatusFilter]);
   const selectedBuyer = buyers.find(x => x.id === buyerId);
   const selectedInvoice = invoices.find(x => x.id === selectedInvoiceId);
+  useEffect(() => {
+    if (!printRequestedInvoiceId || selectedInvoice?.id !== printRequestedInvoiceId) return;
+    let secondFrame = 0;
+    const firstFrame = window.requestAnimationFrame(() => {
+      secondFrame = window.requestAnimationFrame(() => {
+        window.print();
+        setPrintRequestedInvoiceId("");
+      });
+    });
+    return () => {
+      window.cancelAnimationFrame(firstFrame);
+      if (secondFrame) window.cancelAnimationFrame(secondFrame);
+    };
+  }, [printRequestedInvoiceId, selectedInvoice]);
   const editingInvoice = invoices.find(x => x.id === editingInvoiceId);
   const addPayment = useMutation({
     mutationFn: async () => {
@@ -313,7 +328,7 @@ export default function CommercialFactures({ initialInvoiceId = "" }: { initialI
     {mode !== "statement" && <Card className="border-blue-300 bg-blue-100 shadow-sm">
       <CardHeader className="border-b border-blue-200 bg-blue-200"><CardTitle className="text-slate-900">{mode === "global" ? labels.global : labels.invoices}{buyerId ? " — " + selectedBuyer?.name : ""}</CardTitle><CardDescription>{mode === "global" ? (ar ? "مجموع الفواتير خلال الفترة المحددة للعميل المختار" : "Regroupement des factures du client sur la période sélectionnée") : labels.subtitle}</CardDescription></CardHeader>
       <CardContent><div className="overflow-x-auto"><Table><TableHeader><TableRow className="bg-blue-200 text-blue-950"><TableHead>{labels.number}</TableHead><TableHead>{labels.date}</TableHead><TableHead>{labels.buyer}</TableHead><TableHead>{labels.code}</TableHead><TableHead>{labels.quantity}</TableHead><TableHead>{labels.unit}</TableHead><TableHead>{labels.total}</TableHead><TableHead>{labels.paid}</TableHead><TableHead>{labels.credited}</TableHead><TableHead>{labels.balance}</TableHead><TableHead>{labels.status}</TableHead><TableHead>{labels.actions}</TableHead></TableRow></TableHeader><TableBody>
-        {filtered.map(x=>{const b=buyers.find(y=>y.id===x.buyer_id);return <TableRow key={x.id} className={selectedInvoiceId===x.id?"bg-blue-200":"bg-blue-50 hover:bg-blue-100"} onClick={()=>setSelectedInvoiceId(x.id)}><TableCell className="font-mono font-semibold">{purchaseCodeDisplay(x.document_number)}</TableCell><TableCell>{dateText(x.sale_date ?? x.created_at)}</TableCell><TableCell>{b?.name ?? "—"}</TableCell><TableCell className="font-mono">{purchaseCodeDisplay(x.batch_code)}</TableCell><TableCell>{quantityNumber(x.quantity_kg, ar)}</TableCell><TableCell>{money(x.unit_price_dt)}</TableCell><TableCell className="font-semibold">{money(x.total_amount_dt)}</TableCell><TableCell>{money(x.paid_amount_dt)}</TableCell><TableCell>{money(x.credited_amount_dt)}</TableCell><TableCell>{money(x.outstanding_amount_dt)}</TableCell><TableCell>{statusText(x)}</TableCell><TableCell><div className="flex items-center gap-1"><Button size="icon" className="border-0 bg-amber-600 text-white shadow-sm hover:bg-amber-700" title={labels.print} aria-label={labels.print} onClick={()=>{setSelectedInvoiceId(x.id);window.setTimeout(()=>window.print(),150);}}><Printer className="size-4"/></Button>{isAdmin && <Button size="icon" variant="outline" title={labels.editInvoice} aria-label={labels.editInvoice} disabled={Number(x.outstanding_amount_dt ?? 0) <= 0} onClick={()=>{setEditingInvoiceId(x.id);setPaymentAmount("");setPaymentDate(new Date().toLocaleDateString("en-CA",{timeZone:"Africa/Tunis"}));setPaymentMethod("CASH");setPaymentReference("");setPaymentTreasuryAccountId("");}}><Pencil className="size-4"/></Button>}</div></TableCell></TableRow>})}
+        {filtered.map(x=>{const b=buyers.find(y=>y.id===x.buyer_id);return <TableRow key={x.id} className={selectedInvoiceId===x.id?"bg-blue-200":"bg-blue-50 hover:bg-blue-100"} onClick={()=>setSelectedInvoiceId(x.id)}><TableCell className="font-mono font-semibold">{purchaseCodeDisplay(x.document_number)}</TableCell><TableCell>{dateText(x.sale_date ?? x.created_at)}</TableCell><TableCell>{b?.name ?? "—"}</TableCell><TableCell className="font-mono">{purchaseCodeDisplay(x.batch_code)}</TableCell><TableCell>{quantityNumber(x.quantity_kg, ar)}</TableCell><TableCell>{money(x.unit_price_dt)}</TableCell><TableCell className="font-semibold">{money(x.total_amount_dt)}</TableCell><TableCell>{money(x.paid_amount_dt)}</TableCell><TableCell>{money(x.credited_amount_dt)}</TableCell><TableCell>{money(x.outstanding_amount_dt)}</TableCell><TableCell>{statusText(x)}</TableCell><TableCell><div className="flex items-center gap-1"><Button size="icon" className="border-0 bg-amber-600 text-white shadow-sm hover:bg-amber-700" title={labels.print} aria-label={labels.print} onClick={()=>{setSelectedInvoiceId(x.id);setPrintRequestedInvoiceId(x.id);}}><Printer className="size-4"/></Button>{isAdmin && <Button size="icon" variant="outline" title={labels.editInvoice} aria-label={labels.editInvoice} disabled={Number(x.outstanding_amount_dt ?? 0) <= 0} onClick={()=>{setEditingInvoiceId(x.id);setPaymentAmount("");setPaymentDate(new Date().toLocaleDateString("en-CA",{timeZone:"Africa/Tunis"}));setPaymentMethod("CASH");setPaymentReference("");setPaymentTreasuryAccountId("");}}><Pencil className="size-4"/></Button>}</div></TableCell></TableRow>})}
         {!filtered.length && <TableRow><TableCell colSpan={12} className="text-center">{labels.noRows}</TableCell></TableRow>}
       </TableBody></Table></div>
       {selectedInvoiceId && selectedInvoice && <div className="gs-invoice-detail-print mt-4 rounded-xl border border-stone-200 bg-white p-4 text-stone-900">
@@ -334,7 +349,7 @@ export default function CommercialFactures({ initialInvoiceId = "" }: { initialI
         </div>
         <div className="mt-4"><h4 className="mb-2 font-semibold">{ar ? "التسويات والمرتجعات" : "Affectations et retours"}</h4><Table><TableHeader><TableRow><TableHead>{labels.date}</TableHead><TableHead>{ar ? "الوثيقة" : "Document"}</TableHead><TableHead>{labels.operation}</TableHead><TableHead>{labels.status}</TableHead></TableRow></TableHeader><TableBody>{(selectedInvoiceDetails.data?.applications ?? []).map(a=><TableRow key={a.id}><TableCell>{dateText(a.created_at)}</TableCell><TableCell>{purchaseCodeDisplay(a.document_number)}</TableCell><TableCell>{labels.creditApply}</TableCell><TableCell>{a.status}</TableCell></TableRow>)}{(selectedInvoiceDetails.data?.returns ?? []).map(r=><TableRow key={r.id}><TableCell>{dateText(r.received_at ?? r.created_at)}</TableCell><TableCell>{purchaseCodeDisplay(r.document_number)}</TableCell><TableCell>{ar ? "مرتجع" : "Retour physique"}</TableCell><TableCell>{r.commercial_acceptance_status ?? r.status}</TableCell></TableRow>)}{!selectedInvoiceDetails.data?.applications?.length && !selectedInvoiceDetails.data?.returns?.length && <TableRow><TableCell colSpan={4}>{labels.noRows}</TableCell></TableRow>}</TableBody></Table></div>
       </div>}
-        {selectedInvoice && selectedInvoiceId && createPortal(<article dir={ar ? "rtl" : "ltr"} className="gs-invoice-print hidden mx-auto max-w-3xl border border-stone-200 p-8 print:border-0">
+        {selectedInvoice && selectedInvoiceId && createPortal(<article dir={ar ? "rtl" : "ltr"} className="gs-invoice-print mx-auto max-w-3xl border border-stone-200 p-8 print:border-0">
           <header dir="ltr" className="flex items-start justify-between gap-5 border-b pb-5">
             <div className="flex shrink-0 items-start">{selectedInvoice.mill_logo ? <img src={selectedInvoice.mill_logo} alt="Logo" className="max-h-20 max-w-28 object-contain"/> : null}</div>
             <div dir={ar ? "rtl" : "ltr"} className={ar ? "text-right" : "text-left"}>
@@ -480,7 +495,7 @@ export default function CommercialFactures({ initialInvoiceId = "" }: { initialI
       </div>
       <div className="mt-4 flex justify-end gap-2 border-t pt-3"><Button variant="outline" onClick={()=>setEditingInvoiceId("")}>{labels.cancel}</Button><Button disabled={addPayment.isPending || !paymentAmount.trim() || !paymentDate || editingInvoice.version == null || treasuryAccountsQuery.isPending || treasuryAccountsQuery.isError || (treasuryDirectoryConfigured && !paymentTreasuryAccountId)} onClick={()=>addPayment.mutate()}><Save className="mr-2 size-4"/>{addPayment.isPending ? (ar ? "جار الحفظ…" : "Enregistrement…") : labels.save}</Button></div>
     </div></div>}
-    <style>{`@page { margin: 5mm !important; } @media print {
+    <style>{`.gs-invoice-print { display: none; } @page { margin: 5mm !important; } @media print {
   html, body, #root { height: auto !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; overflow: visible !important; }
   .commercial-factures-print { display: contents !important; margin: 0 !important; padding: 0 !important; }
   ${mode === "invoices" ? `
