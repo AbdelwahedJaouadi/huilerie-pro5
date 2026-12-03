@@ -485,11 +485,11 @@ export default function CommercialFactures({ initialInvoiceId = "" }: { initialI
   ${mode === "invoices" ? `
   .commercial-factures-print *:has(.gs-invoice-print) { display: contents !important; }
   .commercial-factures-print *:not(:has(.gs-invoice-print)):not(.gs-invoice-print):not(.gs-invoice-print *) { display: none !important; }
-  .gs-invoice-print { display: block !important; position: absolute !important; top: 0 !important; left: 0 !important; right: 0 !important; width: 100% !important; height: auto !important; min-height: 0 !important; max-width: none !important; margin: 0 !important; padding: 4mm !important; background: white !important; border: 0 !important; }
+  .gs-invoice-print { display: block !important; position: static !important; width: 100% !important; height: auto !important; min-height: 0 !important; max-width: none !important; margin: 0 !important; padding: 4mm !important; background: white !important; border: 0 !important; }
   ` : `
   .commercial-factures-print *:has(.gs-account-print) { display: contents !important; }
   .commercial-factures-print *:not(:has(.gs-account-print)):not(.gs-account-print):not(.gs-account-print *) { display: none !important; }
-  .gs-account-print { display: block !important; position: absolute !important; top: 0 !important; left: 0 !important; right: 0 !important; width: 100% !important; height: auto !important; min-height: 0 !important; max-width: none !important; margin: 0 !important; padding: 4mm !important; background: white !important; border: 0 !important; }
+  .gs-account-print { display: block !important; position: static !important; width: 100% !important; height: auto !important; min-height: 0 !important; max-width: none !important; margin: 0 !important; padding: 4mm !important; background: white !important; border: 0 !important; }
   `}
   .gs-print-row { break-inside: avoid !important; page-break-inside: avoid !important; }
   .gs-account-print table { width: 100% !important; }
