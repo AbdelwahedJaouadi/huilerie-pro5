@@ -328,6 +328,20 @@ async def test_worker_advances_final_payment_and_treasury_posting_are_atomic(mon
         assert cheque_movement["reconciliation_status"] == "RECONCILED"
         assert cheque_movement["source_party_id"] == worker["id"]
 
+        # Every payroll payment is one WAGES expense linked to its existing
+        # treasury movement; an idempotent retry must not create another expense.
+        payroll_expenses = await test_db["accounting_expenses"].find(
+            {"source_type": "WORKER_PAYMENT"}, {"_id": 0}
+        ).to_list(10)
+        assert len(payroll_expenses) == 3
+        assert {row["expense_type"] for row in payroll_expenses} == {"WAGES"}
+        assert len({row["worker_payment_id"] for row in payroll_expenses}) == 3
+        assert all(row["treasury_movement_id"] for row in payroll_expenses)
+        assert all(row["payment_method"] in {"CASH", "CHEQUE", "BANK_TRANSFER"} for row in payroll_expenses)
+        assert await test_db["accounting_expenses"].count_documents(
+            {"worker_payment_id": advance["payment"]["id"]}
+        ) == 1
+
         race_worker = await workforce.create_worker(
             workforce.EmployeeCreate(
                 first_name="Concurrent", last_name="Payments",
