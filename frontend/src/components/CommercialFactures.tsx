@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useQuery } from "@tanstack/react-query";
@@ -333,7 +334,7 @@ export default function CommercialFactures({ initialInvoiceId = "" }: { initialI
         </div>
         <div className="mt-4"><h4 className="mb-2 font-semibold">{ar ? "التسويات والمرتجعات" : "Affectations et retours"}</h4><Table><TableHeader><TableRow><TableHead>{labels.date}</TableHead><TableHead>{ar ? "الوثيقة" : "Document"}</TableHead><TableHead>{labels.operation}</TableHead><TableHead>{labels.status}</TableHead></TableRow></TableHeader><TableBody>{(selectedInvoiceDetails.data?.applications ?? []).map(a=><TableRow key={a.id}><TableCell>{dateText(a.created_at)}</TableCell><TableCell>{purchaseCodeDisplay(a.document_number)}</TableCell><TableCell>{labels.creditApply}</TableCell><TableCell>{a.status}</TableCell></TableRow>)}{(selectedInvoiceDetails.data?.returns ?? []).map(r=><TableRow key={r.id}><TableCell>{dateText(r.received_at ?? r.created_at)}</TableCell><TableCell>{purchaseCodeDisplay(r.document_number)}</TableCell><TableCell>{ar ? "مرتجع" : "Retour physique"}</TableCell><TableCell>{r.commercial_acceptance_status ?? r.status}</TableCell></TableRow>)}{!selectedInvoiceDetails.data?.applications?.length && !selectedInvoiceDetails.data?.returns?.length && <TableRow><TableCell colSpan={4}>{labels.noRows}</TableCell></TableRow>}</TableBody></Table></div>
       </div>}
-        {selectedInvoice && selectedInvoiceId && <article dir={ar ? "rtl" : "ltr"} className="gs-invoice-print hidden mx-auto max-w-3xl border border-stone-200 p-8 print:border-0">
+        {selectedInvoice && selectedInvoiceId && createPortal(<article dir={ar ? "rtl" : "ltr"} className="gs-invoice-print hidden mx-auto max-w-3xl border border-stone-200 p-8 print:border-0">
           <header dir="ltr" className="flex items-start justify-between gap-5 border-b pb-5">
             <div className="flex shrink-0 items-start">{selectedInvoice.mill_logo ? <img src={selectedInvoice.mill_logo} alt="Logo" className="max-h-20 max-w-28 object-contain"/> : null}</div>
             <div dir={ar ? "rtl" : "ltr"} className={ar ? "text-right" : "text-left"}>
@@ -376,7 +377,7 @@ export default function CommercialFactures({ initialInvoiceId = "" }: { initialI
             <p dir="ltr" className="text-right text-sm italic text-stone-600">{amountInWords(Number(selectedInvoice.outstanding_amount_dt ?? 0), ar)}</p>
           </div>
           <footer className="mt-16 border-t pt-4 text-center text-xs text-stone-500">{ar ? "شكراً على ثقتكم." : "Merci pour votre confiance."}</footer>
-        </article>}
+        </article>, document.body)}
       </CardContent>
     </Card>}
     {mode !== "invoices" && <article dir={ar ? "rtl" : "ltr"} className={`gs-account-print hidden mx-auto max-w-5xl border border-stone-200 bg-white p-8 text-stone-900 ${mode === "statement" ? "gs-account-print-statement" : "gs-account-print-global"}`}>
@@ -483,9 +484,8 @@ export default function CommercialFactures({ initialInvoiceId = "" }: { initialI
   html, body, #root { height: auto !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; overflow: visible !important; }
   .commercial-factures-print { display: contents !important; margin: 0 !important; padding: 0 !important; }
   ${mode === "invoices" ? `
-  .commercial-factures-print *:has(.gs-invoice-print) { display: contents !important; }
-  .commercial-factures-print *:not(:has(.gs-invoice-print)):not(.gs-invoice-print):not(.gs-invoice-print *) { display: none !important; }
-  .gs-invoice-print { display: block !important; position: static !important; width: 100% !important; height: auto !important; min-height: 0 !important; max-width: none !important; margin: 0 !important; padding: 4mm !important; background: white !important; border: 0 !important; }
+  body > *:not(.gs-invoice-print) { display: none !important; }
+  .gs-invoice-print { display: block !important; position: static !important; width: 100% !important; height: auto !important; min-height: 0 !important; max-width: none !important; margin: 0 !important; padding: 4mm !important; background: white !important; border: 0 !important; color: #111 !important; }
   ` : `
   .commercial-factures-print *:has(.gs-account-print) { display: contents !important; }
   .commercial-factures-print *:not(:has(.gs-account-print)):not(.gs-account-print):not(.gs-account-print *) { display: none !important; }
