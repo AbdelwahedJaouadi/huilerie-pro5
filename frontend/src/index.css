@@ -139,9 +139,13 @@
 }
 .code-reveal { animation: code-reveal 380ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 
-.print-sheet { display: none; }
+ .print-sheet, .print-label-sheet { display: none; }
 @media print {
   .print-sheet { display: block; position: absolute; inset: 0; z-index: 9999; background: white; }
+  .print-label-sheet { display: none; }
+  body:has(.print-label-sheet) .print-sheet { display: none !important; }
+  body:has(.print-label-sheet) .print-label-sheet { display: block; position: absolute; inset: 0; z-index: 10000; background: white; }
+  .print-label-area { display: block; width: 70mm; min-height: 70mm; margin: 0 auto; padding: 5mm; color: #000; background: #fff; border: 1px dashed #999; }
   body * { visibility: hidden; }
   .print-area, .print-area * { visibility: visible; }
   .print-area { position: absolute; inset: 0; border: none; box-shadow: none; animation: none !important; opacity: 1 !important; transform: none !important; }
