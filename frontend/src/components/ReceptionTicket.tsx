@@ -104,7 +104,7 @@ export function ReprintDialog({ load, onClose }: { load: Load | null; onClose: (
         )}
       </DialogContent>
       {load && !labelPrint && createPortal(<div className="print-sheet"><ReceptionTicket load={load} testId="reprint-print-sheet" /></div>, document.body)}
-      {load && labelPrint && createPortal(<div className="print-label-sheet"><div className="print-label-area"><div className="text-center font-bold">{lang === "ar" ? "حمولة زيتون" : "CHARGEMENT D’OLIVES"}</div><div className="mt-2 text-center font-mono text-xl font-bold" dir="ltr">{load.code}</div><div className="mt-3 flex justify-center"><Code128Trial code={load.code} size={220} /></div><div className="mt-2 text-center text-sm font-semibold">{load.client_name}</div><div className="text-center text-sm">{fmtNum(load.olive_kg)} kg</div></div></div>, document.body)}
+      {load && labelPrint && createPortal(<div className="print-label-sheet"><div className="print-label-area"><QRCodeSVG value={`${window.location.origin}/search?code=${encodeURIComponent(load.code)}`} size={220} level="M" marginSize={1} /></div></div>, document.body)}
     </Dialog>
   );
 }
