@@ -105,6 +105,13 @@ export default function SearchPage() {
     queryFn: () => apiGet<{ loads: Load[]; commercial: Array<{ id: string | null; source: string; code: string | null; name: string | null; phone: string | null; status: string | null }> }>(`/commercial/v1/global-search?q=${encodeURIComponent(term)}&limit=50`),
     enabled: !!term,
   });
+  const invoiceSearch = useQuery({
+    queryKey: ["search-invoices", term],
+    queryFn: () => apiGet<Record<string, any>[]>(`/invoices?q=${encodeURIComponent(term)}`),
+    enabled: !!term,
+    retry: false,
+  });
+  const invoiceResults = invoiceSearch.isError ? [] : (invoiceSearch.data ?? []);
   const results = list.isError ? [] : (list.data?.loads ?? []);
   const commercialResults = list.isError ? [] : (list.data?.commercial ?? []);
   const isOlivePurchaseResult = (item: (typeof commercialResults)[number]) =>
@@ -125,7 +132,7 @@ export default function SearchPage() {
   }, [purchaseId, selectedCode, term, list.isSuccess, results.length, singleOlivePurchase?.id, singleOlivePurchase?.status, navigate]);
   const purchaseRecord = purchaseDetail.data?.purchase ?? purchaseDetail.data;
   const purchaseNumber = (v: any) => fmtNum(Number(v?.$numberDecimal ?? v ?? 0));
-  const notFound = !purchaseId && ((one.isError && one.error instanceof ApiError && one.error.status === 404) || (!!term && !selectedCode && list.isSuccess && results.length === 0 && commercialResults.length === 0));
+  const notFound = !purchaseId && ((one.isError && one.error instanceof ApiError && one.error.status === 404) || (!!term && !selectedCode && list.isSuccess && invoiceSearch.isSuccess && results.length === 0 && commercialResults.length === 0 && invoiceResults.length === 0));
   const shown = selectedCode ? (one.isError ? undefined : one.data) : (!term && !code && results.length === 1 ? results[0] : undefined);
 
   return (
@@ -168,7 +175,7 @@ export default function SearchPage() {
         </Button>
       </form>
 
-      {(one.isLoading || list.isLoading || purchaseDetail.isLoading) && <p className="text-stone-500">{t("loading")}</p>}
+      {(one.isLoading || list.isLoading || invoiceSearch.isLoading || purchaseDetail.isLoading) && <p className="text-stone-500">{t("loading")}</p>}
       {notFound && (
         <div data-testid="search-not-found" className="rounded-2xl border border-red-200 bg-red-50 p-6 text-red-800">
           {t("not_found")}: <span className="font-mono font-bold" dir="ltr">{code || term}</span>
@@ -221,6 +228,51 @@ export default function SearchPage() {
       )}
       </div>
 
+
+      {!!term && invoiceResults.length > 0 && (
+        <section className="mt-5 space-y-4" data-testid="search-invoice-results">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-lg font-bold text-slate-900">{lang === "ar" ? "الفواتير المطابقة" : "Factures correspondantes"} ({invoiceResults.length})</h2>
+          </div>
+          {invoiceResults.map((invoice: any) => (
+            <article key={invoice.id} className="overflow-hidden rounded-2xl border border-sky-200 bg-white shadow-sm" data-testid={`search-invoice-${invoice.number}`}>
+              <header className="flex flex-wrap items-center justify-between gap-3 border-b border-sky-100 bg-sky-50 px-4 py-3">
+                <div><p className="text-xs text-slate-500">{lang === "ar" ? "رقم الفاتورة" : "N° de facture"}</p><h3 className="font-mono text-lg font-bold text-sky-900" dir="ltr">{invoice.number}</h3></div>
+                <span className={`rounded-full px-3 py-1 text-xs font-bold ${Number(invoice.balance ?? 0) <= 0.005 ? "bg-emerald-100 text-emerald-800" : Number(invoice.paid_amount ?? 0) > 0 ? "bg-amber-100 text-amber-800" : "bg-rose-100 text-rose-800"}`}>{Number(invoice.balance ?? 0) <= 0.005 ? (lang === "ar" ? "مدفوعة" : "Payée") : Number(invoice.paid_amount ?? 0) > 0 ? (lang === "ar" ? "مدفوعة جزئياً" : "Partiellement payée") : (lang === "ar" ? "غير مدفوعة" : "Non payée")}</span>
+              </header>
+              <div className="grid gap-4 p-4 sm:grid-cols-2 lg:grid-cols-3">
+                {[
+                  [lang === "ar" ? "التاريخ" : "Date", fmtDate(invoice.created_at)],
+                  [lang === "ar" ? "الحريف" : "Client", invoice.client_name],
+                  [lang === "ar" ? "الهاتف" : "Téléphone", invoice.phone],
+                  [lang === "ar" ? "كود الحمولة" : "Code du chargement", invoice.load_code],
+                  [lang === "ar" ? "الصنف" : "Variété", invoice.variety],
+                  [lang === "ar" ? "كمية الزيت" : "Quantité d’huile", `${fmtNum(invoice.oil_kg)} L`],
+                  [lang === "ar" ? "كمية الزيتون" : "Quantité d’olives", `${fmtNum(invoice.olive_kg)} kg`],
+                  [lang === "ar" ? "السعر للوحدة" : "Prix unitaire", `${fmtNum(invoice.price_per_kg)} TND`],
+                  [lang === "ar" ? "المجموع" : "Total", `${fmtNum(invoice.total)} TND`],
+                  [lang === "ar" ? "المبلغ المدفوع" : "Montant payé", `${fmtNum(invoice.paid_amount)} TND`],
+                  [lang === "ar" ? "المبلغ المتبقي" : "Solde restant", `${fmtNum(invoice.balance)} TND`],
+                  [lang === "ar" ? "المعصرة" : "Huilerie", invoice.mill_name],
+                  [lang === "ar" ? "العنوان" : "Adresse", invoice.mill_address],
+                  [lang === "ar" ? "الهاتف" : "Téléphone de l’huilerie", invoice.mill_phone],
+                  [lang === "ar" ? "أنشأها" : "Créée par", invoice.created_by],
+                ].map(([label, value]) => <div key={label}><p className="text-xs text-slate-500">{label}</p><p className="mt-1 break-words font-semibold text-slate-800">{value || "—"}</p></div>)}
+              </div>
+              <div className="grid gap-4 border-t border-slate-100 p-4 lg:grid-cols-2">
+                <div>
+                  <h4 className="mb-2 font-semibold">{lang === "ar" ? "سجل الدفعات" : "Historique des paiements"}</h4>
+                  {invoice.payments?.length ? <div className="overflow-x-auto"><table className="w-full text-sm"><thead className="bg-slate-50"><tr><th className="p-2 text-start">{lang === "ar" ? "التاريخ" : "Date"}</th><th className="p-2 text-start">{lang === "ar" ? "طريقة الدفع" : "Mode"}</th><th className="p-2 text-start">{lang === "ar" ? "المرجع" : "Référence"}</th><th className="p-2 text-end">{lang === "ar" ? "المبلغ" : "Montant"}</th></tr></thead><tbody>{invoice.payments.map((payment: any, index: number) => <tr key={payment.id ?? index} className="border-t"><td className="p-2">{fmtDate(payment.at)}</td><td className="p-2">{payment.method || "—"}</td><td className="p-2">{payment.reference || "—"}</td><td className="p-2 text-end font-semibold">{fmtNum(payment.amount)} TND</td></tr>)}</tbody></table></div> : <p className="text-sm text-slate-500">{lang === "ar" ? "لا توجد دفعات مسجلة" : "Aucun paiement enregistré"}</p>}
+                </div>
+                <div>
+                  <h4 className="mb-2 font-semibold">{lang === "ar" ? "سجل التعديلات" : "Historique des modifications"}</h4>
+                  {invoice.history?.length ? <div className="max-h-52 space-y-2 overflow-y-auto text-sm">{invoice.history.map((event: any, index: number) => <div key={index} className="rounded-lg border border-slate-100 p-2"><p className="font-semibold">{fmtDate(event.at)} · {event.by || "—"} · {event.action || "—"}</p>{event.before && event.after && <p className="mt-1 text-xs text-slate-600">{lang === "ar" ? "قبل" : "Avant"}: {fmtNum(event.before.total)} / {fmtNum(event.before.paid_amount)} / {fmtNum(event.before.balance)} — {lang === "ar" ? "بعد" : "Après"}: {fmtNum(event.after.total)} / {fmtNum(event.after.paid_amount)} / {fmtNum(event.after.balance)}</p>}</div>)}</div> : <p className="text-sm text-slate-500">{lang === "ar" ? "لا يوجد سجل تعديلات" : "Aucun historique de modification"}</p>}
+                </div>
+              </div>
+            </article>
+          ))}
+        </section>
+      )}
 
       {purchaseId && purchaseRecord && (
         <div className="min-w-0 space-y-4" data-testid="search-olive-purchase-detail">
