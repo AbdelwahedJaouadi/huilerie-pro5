@@ -211,6 +211,7 @@ export default function Commercial({ embeddedStockView }: { embeddedStockView?: 
     if (nextTab === "lots" || nextTab === "movements" || nextTab === "chargement") setStockView(nextTab);
     if (nextTab === "suppliers" || nextTab === "purchases" || nextTab === "supplier-oil-purchases" || nextTab === "customer-purchases") setProcurementView(nextTab);
     if (nextTab === "buyers" || nextTab === "sales") setSalesView(nextTab);
+    if (nextTab === "factures") setSalesView("invoices");
     setTab(targetTab);
     setSearchParams((current) => {
       const next = new URLSearchParams(current);
@@ -238,7 +239,7 @@ export default function Commercial({ embeddedStockView }: { embeddedStockView?: 
     const nextTab = requestedTab as TabKey;
     const targetTab: TabKey = ["suppliers", "purchases", "supplier-oil-purchases", "customer-purchases"].includes(nextTab)
       ? "procurement"
-      : nextTab === "buyers"
+      : nextTab === "buyers" || nextTab === "factures"
         ? "sales"
         : nextTab === "movements"
           ? "stock"
@@ -248,6 +249,7 @@ export default function Commercial({ embeddedStockView }: { embeddedStockView?: 
     }
     if (nextTab === "movements" || nextTab === "chargement") setStockView(nextTab);
     if (nextTab === "buyers" || nextTab === "sales") setSalesView(nextTab);
+    if (nextTab === "factures") setSalesView("invoices");
     setTab(targetTab);
   }, [requestedTab, embeddedStockView]);
   const [showTankLevels, setShowTankLevels] = useState(false);
@@ -1917,7 +1919,7 @@ export default function Commercial({ embeddedStockView }: { embeddedStockView?: 
 
     { id: "production", label: l.productionTab, icon: Factory },
     { id: "transfers", label: l.internalMovementsTab, icon: RefreshCw },
-    { id: "sales", label: salesText.sales, icon: ShoppingCart },
+    { id: "sales", label: lang === "ar" ? "المبيعات والفواتير" : "Ventes/Factures", icon: ShoppingCart },
     
     { id: "accounting", label: lang === "ar" ? "المحاسبة" : "Comptabilité", icon: Calculator },
     // Supporting/setup sections are grouped after the operational flow.
