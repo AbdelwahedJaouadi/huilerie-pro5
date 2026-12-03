@@ -500,6 +500,7 @@ export default function CommercialFactures({ initialInvoiceId = "" }: { initialI
   .commercial-factures-print { display: contents !important; margin: 0 !important; padding: 0 !important; }
   ${mode === "invoices" ? `
   body > *:not(.gs-invoice-print) { display: none !important; }
+  .gs-invoice-print, .gs-invoice-print * { visibility: visible !important; }
   .gs-invoice-print { display: block !important; position: static !important; width: 100% !important; height: auto !important; min-height: 0 !important; max-width: none !important; margin: 0 !important; padding: 4mm !important; background: white !important; border: 0 !important; color: #111 !important; }
   ` : `
   .commercial-factures-print *:has(.gs-account-print) { display: contents !important; }
