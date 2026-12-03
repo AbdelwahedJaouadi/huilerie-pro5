@@ -59,7 +59,6 @@ const NAV = [
   { to: "/clients", key: "clients", icon: BookUser, id: "nav-clients", color: "text-teal-300" },
   { to: "/reports", key: "reports", icon: BarChart3, id: "nav-reports", color: "text-fuchsia-300", admin: true },
   { to: "/workforce", key: "workforce", icon: CalendarCheck, id: "nav-workforce", color: "text-indigo-300", admin: true },
-  { to: "/factures", key: "factures", icon: ReceiptText, id: "nav-factures", color: "text-emerald-300" },
   { to: "/sms", key: "sms", icon: MessageSquareText, id: "nav-sms", color: "text-pink-300" },
   { to: "/cancellations", key: "cancellations", icon: Ban, id: "nav-cancellations", color: "text-red-300", admin: true },
   { to: "/tv-admin", key: "tv", icon: Tv, id: "nav-tv-screen", color: "text-orange-300" },
@@ -136,8 +135,7 @@ function CommercialHeaderMenu({ lang }: { lang: string }) {
     { label: ar ? "المشتريات" : "Achats", tab: "procurement" },
     { label: ar ? "الإنتاج" : "Production", tab: "production" },
     { label: ar ? "التحويلات" : "Transferts", tab: "transfers" },
-    { label: ar ? "المبيعات" : "Ventes", tab: "sales" },
-    { label: ar ? "الفواتير" : "Factures", tab: "factures" },
+    { label: ar ? "المبيعات والفواتير" : "Ventes/Factures", tab: "sales" },
     { label: ar ? "المحاسبة" : "Comptabilité", tab: "accounting" },
   ];
   return (
