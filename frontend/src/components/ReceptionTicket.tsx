@@ -1,4 +1,5 @@
 import { createPortal } from "react-dom";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Printer } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
@@ -11,10 +12,11 @@ import { CodeBadge } from "@/components/shared";
 
 type BothFn = ReturnType<typeof useI18n>["both"];
 
-function Code128Trial({ code }: { code: string }) {
+function Code128Trial({ code, size = 112 }: { code: string; size?: number }) {
+  const scanUrl = `${window.location.origin}/search?code=${encodeURIComponent(code)}`;
   return (
     <div data-testid="intake-ticket-qrcode" className="flex flex-col items-center gap-1">
-      <QRCodeSVG value={code} size={112} level="M" marginSize={1} />
+      <QRCodeSVG value={scanUrl} size={size} level="M" marginSize={1} />
       <span className="font-mono text-xs font-bold tracking-wider text-stone-800" dir="ltr">{code}</span>
     </div>
   );
@@ -75,7 +77,15 @@ export default function ReceptionTicket({ load, children, testId = "intake-ticke
 }
 
 export function ReprintDialog({ load, onClose }: { load: Load | null; onClose: () => void }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
+  const [labelPrint, setLabelPrint] = useState(false);
+  useEffect(() => {
+    if (!labelPrint) return;
+    const afterPrint = () => setLabelPrint(false);
+    window.addEventListener("afterprint", afterPrint, { once: true });
+    const timer = window.setTimeout(() => window.print(), 120);
+    return () => { window.clearTimeout(timer); window.removeEventListener("afterprint", afterPrint); };
+  }, [labelPrint]);
   return (
     <Dialog open={!!load} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[92vh] overflow-auto sm:max-w-2xl" data-testid="reprint-dialog">
@@ -86,11 +96,15 @@ export function ReprintDialog({ load, onClose }: { load: Load | null; onClose: (
               <Button onClick={() => window.print()} className="rounded-xl bg-amber-600 hover:bg-amber-700" data-testid="reprint-print-button">
                 <Printer className="size-4" /> {t("print")}
               </Button>
+              <Button variant="outline" onClick={() => setLabelPrint(true)} data-testid="reprint-qr-label-button">
+                {lang === "ar" ? "طباعة ملصق QR فقط" : "Imprimer l’étiquette QR seule"}
+              </Button>
             </div>
           </ReceptionTicket>
         )}
       </DialogContent>
-      {load && createPortal(<div className="print-sheet"><ReceptionTicket load={load} testId="reprint-print-sheet" /></div>, document.body)}
+      {load && !labelPrint && createPortal(<div className="print-sheet"><ReceptionTicket load={load} testId="reprint-print-sheet" /></div>, document.body)}
+      {load && labelPrint && createPortal(<div className="print-label-sheet"><div className="print-label-area"><div className="text-center font-bold">{lang === "ar" ? "حمولة زيتون" : "CHARGEMENT D’OLIVES"}</div><div className="mt-2 text-center font-mono text-xl font-bold" dir="ltr">{load.code}</div><div className="mt-3 flex justify-center"><Code128Trial code={load.code} size={220} /></div><div className="mt-2 text-center text-sm font-semibold">{load.client_name}</div><div className="text-center text-sm">{fmtNum(load.olive_kg)} kg</div></div></div>, document.body)}
     </Dialog>
   );
 }
