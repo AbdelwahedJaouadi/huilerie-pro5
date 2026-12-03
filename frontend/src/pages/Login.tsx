@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { useNavigate, Navigate } from "react-router-dom";
+import { useNavigate, Navigate, useLocation } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Droplets, LogIn } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,9 @@ const HERO =
 export default function Login() {
   const { t, errMsg } = useI18n();
   const navigate = useNavigate();
+  const location = useLocation();
+  const requestedPath = (location.state as { from?: string } | null)?.from;
+  const returnTo = requestedPath && requestedPath.startsWith("/") && !requestedPath.startsWith("//") ? requestedPath : "/";
   const me = useMe();
   const loginImageQuery = useQuery({ queryKey: ["login-image"], queryFn: () => apiGet<{ login_image: string }>("/auth/login-image"), staleTime: 60_000 });
   const heroImage = loginImageQuery.data?.login_image || HERO;
@@ -31,7 +34,7 @@ export default function Login() {
     onSuccess: () => {
       if (loginTimer.current !== null) window.clearTimeout(loginTimer.current);
       beginSession();
-      navigate("/", { replace: true });
+      navigate(returnTo, { replace: true });
     },
     onError: (e) => {
       if (loginTimer.current !== null) window.clearTimeout(loginTimer.current);
@@ -39,7 +42,7 @@ export default function Login() {
     },
   });
 
-  if (me.data && hasSessionStarted()) return <Navigate to="/" replace />;
+  if (me.data && hasSessionStarted()) return <Navigate to={returnTo} replace />;
 
   return (
     <div className="grid min-h-screen bg-[#F9F8F3] lg:grid-cols-[1.1fr_1fr]">
