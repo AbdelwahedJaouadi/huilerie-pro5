@@ -783,7 +783,35 @@ async def create_worker_payment(body: WorkerPaymentInput, admin: dict = Depends(
         movement["source_party_name_snapshot"] = payment["worker_name_snapshot"]
         movement["source_document_id"] = payment_id
         payment["movement_id"] = movement["id"]
+        # A payroll disbursement is also an accounting expense. Keep the expense,
+        # payroll ledger, treasury movement and audit event in the same transaction.
+        # It references the existing WORKER_PAYMENT movement; no second deduction.
+        expense_id = str(uuid.uuid4())
+        expense_label = "avance" if body.payment_kind == "ADVANCE" else "solde final"
+        expense = {
+            "id": expense_id,
+            "season": season_code,
+            "expense_type": "WAGES",
+            "description": f"Paiement salaire — {expense_label} {body.period} — {payment['worker_name_snapshot']}",
+            "expense_date": today.isoformat(),
+            "amount_tnd": format(amount, ".3f"),
+            "payment_method": body.payment_method,
+            "treasury_account_id": account["id"],
+            "treasury_account_name_snapshot": account["name"],
+            "beneficiary": payment["worker_name_snapshot"],
+            "notes": body.reference.strip(),
+            "created_at": now.isoformat(),
+            "created_by": actor_id,
+            "source_type": "WORKER_PAYMENT",
+            "source_id": payment_id,
+            "worker_payment_id": payment_id,
+            "treasury_movement_id": movement["id"],
+            "payroll_period": body.period,
+            "payment_kind": body.payment_kind,
+        }
+        payment["accounting_expense_id"] = expense_id
         await db["workforce_worker_payments"].insert_one(payment, session=session)
+        await db["accounting_expenses"].insert_one(expense, session=session)
         await db["accounting_treasury_movements"].insert_one(movement, session=session)
         await db["accounting_treasury_movement_events"].insert_one({
             "id": str(uuid.uuid4()), "movement_id": movement["id"],
