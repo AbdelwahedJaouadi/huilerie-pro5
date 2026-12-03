@@ -112,6 +112,28 @@ export default function SearchPage() {
     retry: false,
   });
   const invoiceResults = invoiceSearch.isError ? [] : (invoiceSearch.data ?? []);
+  const treasuryAccountsQuery = useQuery({
+    queryKey: ["search-treasury-accounts"],
+    queryFn: () => apiGet<{ accounts: any[] }>("/accounting/treasury/accounts"),
+    enabled: !!term,
+    retry: false,
+  });
+  const treasuryAccountsById = new Map((treasuryAccountsQuery.data?.accounts ?? []).map((account: any) => [String(account.id), account]));
+  const treasuryAccountDisplay = (payment: any) => {
+    const accountId = String(payment.treasury_account_id ?? "");
+    const account = treasuryAccountsById.get(accountId);
+    if (payment.treasury_account_name) return payment.treasury_account_name;
+    if (!account) return payment.treasury_allocation_status === "UNALLOCATED"
+      ? (lang === "ar" ? "غير مخصص" : "Non affecté")
+      : (lang === "ar" ? "الحساب غير متاح" : "Compte indisponible");
+    const name = String(account.name ?? "").trim();
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(name);
+    if (name && !isUuid) return account.account_type === "BANK" && account.bank_name && !name.toLowerCase().includes(String(account.bank_name).toLowerCase())
+      ? `${name} · ${account.bank_name}${account.account_suffix ? ` · •••• ${account.account_suffix}` : ""}`
+      : name;
+    if (account.account_type === "BANK") return [account.bank_name || (lang === "ar" ? "حساب بنكي" : "Compte bancaire"), account.account_suffix ? `•••• ${account.account_suffix}` : ""].filter(Boolean).join(" · ");
+    return account.location ? `${lang === "ar" ? "صندوق" : "Caisse"} · ${account.location}` : (lang === "ar" ? "الصندوق النقدي" : "Caisse");
+  };
   const results = list.isError ? [] : (list.data?.loads ?? []);
   const commercialResults = list.isError ? [] : (list.data?.commercial ?? []);
   const isOlivePurchaseResult = (item: (typeof commercialResults)[number]) =>
@@ -175,7 +197,7 @@ export default function SearchPage() {
         </Button>
       </form>
 
-      {(one.isLoading || list.isLoading || invoiceSearch.isLoading || purchaseDetail.isLoading) && <p className="text-stone-500">{t("loading")}</p>}
+      {(one.isLoading || list.isLoading || invoiceSearch.isLoading || treasuryAccountsQuery.isLoading || purchaseDetail.isLoading) && <p className="text-stone-500">{t("loading")}</p>}
       {notFound && (
         <div data-testid="search-not-found" className="rounded-2xl border border-red-200 bg-red-50 p-6 text-red-800">
           {t("not_found")}: <span className="font-mono font-bold" dir="ltr">{code || term}</span>
@@ -262,7 +284,7 @@ export default function SearchPage() {
               <div className="grid gap-4 border-t border-slate-100 p-4 lg:grid-cols-2">
                 <div>
                   <h4 className="mb-2 font-semibold">{lang === "ar" ? "سجل الدفعات" : "Historique des paiements"}</h4>
-                  {invoice.payments?.length ? <div className="overflow-x-auto"><table className="w-full text-sm"><thead className="bg-slate-50"><tr><th className="p-2 text-start">{lang === "ar" ? "التاريخ" : "Date"}</th><th className="p-2 text-start">{lang === "ar" ? "طريقة الدفع" : "Mode"}</th><th className="p-2 text-start">{lang === "ar" ? "المرجع" : "Référence"}</th><th className="p-2 text-start">{lang === "ar" ? "حساب الخزينة" : "Compte de trésorerie"}</th><th className="p-2 text-end">{lang === "ar" ? "المبلغ" : "Montant"}</th></tr></thead><tbody>{invoice.payments.map((payment: any, index: number) => <tr key={payment.id ?? index} className="border-t"><td className="p-2">{fmtDate(payment.at)}</td><td className="p-2">{payment.method || "—"}</td><td className="p-2">{payment.reference || "—"}</td><td className="p-2"><span className="font-mono text-xs">{payment.treasury_account_id || (payment.treasury_allocation_status === "UNALLOCATED" ? (lang === "ar" ? "غير مخصص" : "Non affecté") : "—")}</span></td><td className="p-2 text-end font-semibold">{fmtNum(payment.amount)} TND</td></tr>)}</tbody></table></div> : <p className="text-sm text-slate-500">{lang === "ar" ? "لا توجد دفعات مسجلة" : "Aucun paiement enregistré"}</p>}
+                  {invoice.payments?.length ? <div className="overflow-x-auto"><table className="w-full text-sm"><thead className="bg-slate-50"><tr><th className="p-2 text-start">{lang === "ar" ? "التاريخ" : "Date"}</th><th className="p-2 text-start">{lang === "ar" ? "طريقة الدفع" : "Mode"}</th><th className="p-2 text-start">{lang === "ar" ? "المرجع" : "Référence"}</th><th className="p-2 text-start">{lang === "ar" ? "حساب الخزينة" : "Compte de trésorerie"}</th><th className="p-2 text-end">{lang === "ar" ? "المبلغ" : "Montant"}</th></tr></thead><tbody>{invoice.payments.map((payment: any, index: number) => <tr key={payment.id ?? index} className="border-t"><td className="p-2">{fmtDate(payment.at)}</td><td className="p-2">{payment.method || "—"}</td><td className="p-2">{payment.reference || "—"}</td><td className="p-2"><span className="text-sm font-semibold">{treasuryAccountDisplay(payment)}</span></td><td className="p-2 text-end font-semibold">{fmtNum(payment.amount)} TND</td></tr>)}</tbody></table></div> : <p className="text-sm text-slate-500">{lang === "ar" ? "لا توجد دفعات مسجلة" : "Aucun paiement enregistré"}</p>}
                 </div>
                 <div>
                   <h4 className="mb-2 font-semibold">{lang === "ar" ? "سجل التعديلات" : "Historique des modifications"}</h4>
