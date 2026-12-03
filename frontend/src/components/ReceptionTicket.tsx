@@ -104,7 +104,7 @@ export function ReprintDialog({ load, onClose }: { load: Load | null; onClose: (
         )}
       </DialogContent>
       {load && !labelPrint && createPortal(<div className="print-sheet"><ReceptionTicket load={load} testId="reprint-print-sheet" /></div>, document.body)}
-      {load && labelPrint && createPortal(<div className="print-label-sheet"><div className="print-label-area"><QRCodeSVG value={`${window.location.origin}/search?code=${encodeURIComponent(load.code)}`} size={220} level="M" marginSize={1} /></div></div>, document.body)}
+      {load && labelPrint && createPortal(<div className="print-label-sheet"><div className="print-label-area"><QRCodeSVG value={`${window.location.origin}/search?code=${encodeURIComponent(load.code)}`} size={220} level="M" marginSize={1} /><span className="font-mono text-lg font-bold tracking-wider text-black" dir="ltr">{load.code}</span></div></div>, document.body)}
     </Dialog>
   );
 }
