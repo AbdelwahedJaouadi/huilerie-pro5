@@ -139,15 +139,45 @@
 }
 .code-reveal { animation: code-reveal 380ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 
- .print-sheet, .print-label-sheet { display: none; }
+.print-sheet, .print-label-sheet { display: none; }
 @media print {
   .print-sheet { display: block; position: absolute; inset: 0; z-index: 9999; background: white; }
   .print-label-sheet { display: none; }
   body:has(.print-label-sheet) .print-sheet { display: none !important; }
-  body:has(.print-label-sheet) .print-label-sheet { display: block; position: absolute; inset: 0; z-index: 10000; background: white; }
-  .print-label-area { display: block; width: 70mm; min-height: 70mm; margin: 0 auto; padding: 5mm; color: #000; background: #fff; border: 1px dashed #999; }
+  body:has(.print-label-sheet) .print-label-sheet {
+    display: block !important;
+    position: absolute;
+    inset: 0;
+    z-index: 10000;
+    background: white;
+    visibility: visible !important;
+  }
+  .print-label-area {
+    display: flex;
+    width: 50mm;
+    min-height: 55mm;
+    margin: 0;
+    padding: 3mm;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1mm;
+    color: #000;
+    background: #fff;
+    border: 0;
+    box-sizing: border-box;
+    visibility: visible !important;
+  }
+  .print-label-area * { visibility: visible !important; }
+  .print-label-area [data-testid="intake-ticket-qrcode"] svg {
+    width: 40mm !important;
+    height: 40mm !important;
+    display: block;
+  }
   body * { visibility: hidden; }
   .print-area, .print-area * { visibility: visible; }
+  body:has(.print-label-sheet) .print-label-sheet,
+  body:has(.print-label-sheet) .print-label-sheet * { visibility: visible !important; }
   .print-area { position: absolute; inset: 0; border: none; box-shadow: none; animation: none !important; opacity: 1 !important; transform: none !important; }
   .no-print { display: none !important; }
 }
