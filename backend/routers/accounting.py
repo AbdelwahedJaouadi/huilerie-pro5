@@ -1344,6 +1344,11 @@ async def delete_accounting_expense(record_id: str, _: dict = Depends(require_ad
         )
         if not expense:
             raise HTTPException(status_code=404, detail="Dépense introuvable pour la saison active.")
+        if expense.get("source_type") == "WORKER_PAYMENT" or expense.get("worker_payment_id"):
+            raise HTTPException(
+                status_code=409,
+                detail="Cette dépense est liée à un paiement de salaire. Corrigez-la depuis Paie pour préserver le registre du personnel et la trésorerie.",
+            )
         movement = await db.accounting_treasury_movements.find_one(
             {"season_code": season_code, "source_type": "ACCOUNTING_EXPENSE", "source_id": record_id},
             {"_id": 0, "id": 1}, session=session,
