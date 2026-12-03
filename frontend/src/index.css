@@ -144,12 +144,27 @@
   .print-sheet { display: block; position: absolute; inset: 0; z-index: 9999; background: white; }
   .print-label-sheet { display: none; }
   body:has(.print-label-sheet) .print-sheet { display: none !important; }
+  /* QR-label mode: remove the app and dialog portals from print layout so they cannot create a trailing blank page. */
+  body:has(.print-label-sheet) > *:not(.print-label-sheet) { display: none !important; }
+  body:has(.print-label-sheet) {
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+  }
   body:has(.print-label-sheet) .print-label-sheet {
     display: block !important;
-    position: absolute;
-    inset: 0;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 50mm;
+    height: 55mm;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
     z-index: 10000;
     background: white;
+    break-after: avoid !important;
+    page-break-after: avoid !important;
     visibility: visible !important;
   }
   .print-label-area {
