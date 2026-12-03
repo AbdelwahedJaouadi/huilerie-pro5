@@ -117,10 +117,10 @@ export default function SearchPage() {
   const isOlivePurchaseResult = (item: (typeof commercialResults)[number]) =>
     /olive.*purchase|purchase.*olive|achat.*olive|olive.*achat/i.test(item.source);
   useEffect(() => {
-    if (!selectedCode && term && list.isSuccess && results.length === 1 && commercialResults.length === 0) {
+    if (!selectedCode && term && list.isSuccess && invoiceSearch.isSuccess && invoiceResults.length === 0 && results.length === 1 && commercialResults.length === 0) {
       setSelectedCode(results[0].code);
     }
-  }, [selectedCode, term, list.isSuccess, results, commercialResults.length]);
+  }, [selectedCode, term, list.isSuccess, invoiceSearch.isSuccess, invoiceResults.length, results, commercialResults.length]);
   const singleOlivePurchase = commercialResults.length === 1 && isOlivePurchaseResult(commercialResults[0]) ? commercialResults[0] : null;
   useEffect(() => {
     if (!purchaseId && !selectedCode && term && list.isSuccess && results.length === 0 && singleOlivePurchase?.id) {
@@ -132,7 +132,7 @@ export default function SearchPage() {
   }, [purchaseId, selectedCode, term, list.isSuccess, results.length, singleOlivePurchase?.id, singleOlivePurchase?.status, navigate]);
   const purchaseRecord = purchaseDetail.data?.purchase ?? purchaseDetail.data;
   const purchaseNumber = (v: any) => fmtNum(Number(v?.$numberDecimal ?? v ?? 0));
-  const notFound = !purchaseId && ((one.isError && one.error instanceof ApiError && one.error.status === 404) || (!!term && !selectedCode && list.isSuccess && invoiceSearch.isSuccess && results.length === 0 && commercialResults.length === 0 && invoiceResults.length === 0));
+  const notFound = !purchaseId && ((one.isError && one.error instanceof ApiError && one.error.status === 404 && invoiceResults.length === 0) || (!!term && !selectedCode && list.isSuccess && invoiceSearch.isSuccess && results.length === 0 && commercialResults.length === 0 && invoiceResults.length === 0));
   const shown = selectedCode ? (one.isError ? undefined : one.data) : (!term && !code && results.length === 1 ? results[0] : undefined);
 
   return (
