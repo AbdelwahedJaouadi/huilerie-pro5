@@ -199,22 +199,22 @@ export default function Commercial({ embeddedStockView }: { embeddedStockView?: 
   const qrBatchCode = searchParams.get("batch") || "";
   const requestedTab = searchParams.get("tab") as (TabKey | "quality") | null;
   const validTabs: TabKey[] = ["factures", "procurement", "suppliers", "purchases", "supplier-oil-purchases", "customer-purchases", "production", "stock", "movements", "transfers", "buyers", "sales", "accounting", "chargement"];
-  const initialTab: TabKey = requestedTab && validTabs.includes(requestedTab as TabKey) ? (requestedTab === "suppliers" || requestedTab === "purchases" || requestedTab === "supplier-oil-purchases" || requestedTab === "customer-purchases" ? "procurement" : requestedTab === "buyers" ? "sales" : requestedTab === "movements" || requestedTab === "chargement" ? "stock" : requestedTab as TabKey) : "procurement";
+  const initialTab: TabKey = requestedTab && validTabs.includes(requestedTab as TabKey) ? (requestedTab === "suppliers" || requestedTab === "purchases" || requestedTab === "supplier-oil-purchases" || requestedTab === "customer-purchases" ? "procurement" : requestedTab === "buyers" || requestedTab === "factures" ? "sales" : requestedTab === "movements" || requestedTab === "chargement" ? "stock" : requestedTab as TabKey) : "procurement";
   const isAdmin = me.data?.role === "admin";
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<TabKey>(embeddedStockView ? "stock" : initialTab);
   const [stockView, setStockView] = useState<"lots" | "movements" | "chargement">(embeddedStockView ?? (requestedTab === "movements" ? "movements" : requestedTab === "chargement" ? "chargement" : "lots"));
   const [procurementView, setProcurementView] = useState<"suppliers" | "purchases" | "supplier-oil-purchases" | "customer-purchases">(requestedTab === "customer-purchases" ? "customer-purchases" : requestedTab === "supplier-oil-purchases" ? "supplier-oil-purchases" : requestedTab === "purchases" ? "purchases" : "suppliers");
-  const [salesView, setSalesView] = useState<"buyers" | "sales">(requestedTab === "sales" ? "sales" : "buyers");
+  const [salesView, setSalesView] = useState<"buyers" | "sales" | "invoices">(requestedTab === "sales" ? "sales" : requestedTab === "factures" ? "invoices" : "buyers");
   const selectTab = (nextTab: TabKey) => {
-    const targetTab = nextTab === "lots" || nextTab === "movements" || nextTab === "chargement" ? "stock" : nextTab === "suppliers" || nextTab === "purchases" || nextTab === "supplier-oil-purchases" || nextTab === "customer-purchases" ? "procurement" : nextTab === "buyers" ? "sales" : nextTab;
+    const targetTab = nextTab === "lots" || nextTab === "movements" || nextTab === "chargement" ? "stock" : nextTab === "suppliers" || nextTab === "purchases" || nextTab === "supplier-oil-purchases" || nextTab === "customer-purchases" ? "procurement" : nextTab === "buyers" || nextTab === "factures" ? "sales" : nextTab;
     if (nextTab === "lots" || nextTab === "movements" || nextTab === "chargement") setStockView(nextTab);
     if (nextTab === "suppliers" || nextTab === "purchases" || nextTab === "supplier-oil-purchases" || nextTab === "customer-purchases") setProcurementView(nextTab);
     if (nextTab === "buyers" || nextTab === "sales") setSalesView(nextTab);
     setTab(targetTab);
     setSearchParams((current) => {
       const next = new URLSearchParams(current);
-      next.set("tab", ["suppliers", "purchases", "supplier-oil-purchases", "customer-purchases", "buyers"].includes(nextTab) ? nextTab : targetTab);
+      next.set("tab", ["suppliers", "purchases", "supplier-oil-purchases", "customer-purchases", "buyers", "factures"].includes(nextTab) ? nextTab : targetTab);
       return next;
     }, { replace: true });
   };
@@ -1918,7 +1918,7 @@ export default function Commercial({ embeddedStockView }: { embeddedStockView?: 
     { id: "production", label: l.productionTab, icon: Factory },
     { id: "transfers", label: l.internalMovementsTab, icon: RefreshCw },
     { id: "sales", label: salesText.sales, icon: ShoppingCart },
-    { id: "factures", label: l.facturesTab, icon: FileText },
+    
     { id: "accounting", label: lang === "ar" ? "المحاسبة" : "Comptabilité", icon: Calculator },
     // Supporting/setup sections are grouped after the operational flow.
   ];
@@ -3233,7 +3233,7 @@ export default function Commercial({ embeddedStockView }: { embeddedStockView?: 
 
       {tab === "sales" && <div className="flex flex-wrap gap-2 rounded-xl border border-stone-200 bg-white p-2 shadow-sm" role="tablist" aria-label={lang === "ar" ? "أقسام البيع" : "Sections des ventes"}>
         <Button type="button" size="sm" variant={salesView === "buyers" ? "default" : "outline"} role="tab" aria-selected={salesView === "buyers"} onClick={() => selectTab("buyers")}><UserRound className="mr-2 size-4" />{salesText.buyers}</Button>
-        <Button type="button" size="sm" variant={salesView === "sales" ? "default" : "outline"} role="tab" aria-selected={salesView === "sales"} onClick={() => selectTab("sales")}><ShoppingCart className="mr-2 size-4" />{salesText.sales}</Button>
+        <Button type="button" size="sm" variant={salesView === "sales" ? "default" : "outline"} role="tab" aria-selected={salesView === "sales"} onClick={() => selectTab("sales")}><ShoppingCart className="mr-2 size-4" />{salesText.sales}</Button>\n        <Button type="button" size="sm" variant={salesView === "invoices" ? "default" : "outline"} role="tab" aria-selected={salesView === "invoices"} onClick={() => selectTab("factures")}><FileText className="mr-2 size-4" />{l.facturesTab}</Button>
       </div>}
 
       {tab === "sales" && salesView === "buyers" && <div className="space-y-5">
@@ -3308,7 +3308,7 @@ export default function Commercial({ embeddedStockView }: { embeddedStockView?: 
         </div>
       </div>}
 
-      {tab === "factures" && ready && <CommercialFactures initialInvoiceId={buyerInvoiceToOpen} />}
+      {tab === "sales" && salesView === "invoices" && ready && <CommercialFactures initialInvoiceId={buyerInvoiceToOpen} />}
 
       {tab === "sales" && salesView === "sales" && <div className="space-y-4">
         {isAdmin && <Card><CardHeader><CardTitle>{salesText.createSale}</CardTitle><CardDescription>{saleTankOptions.length ? salesText.saleDraftHint : salesText.noEligibleOil}</CardDescription></CardHeader><CardContent>
