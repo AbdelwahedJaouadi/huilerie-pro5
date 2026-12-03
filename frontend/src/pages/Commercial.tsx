@@ -3233,7 +3233,8 @@ export default function Commercial({ embeddedStockView }: { embeddedStockView?: 
 
       {tab === "sales" && <div className="flex flex-wrap gap-2 rounded-xl border border-stone-200 bg-white p-2 shadow-sm" role="tablist" aria-label={lang === "ar" ? "أقسام البيع" : "Sections des ventes"}>
         <Button type="button" size="sm" variant={salesView === "buyers" ? "default" : "outline"} role="tab" aria-selected={salesView === "buyers"} onClick={() => selectTab("buyers")}><UserRound className="mr-2 size-4" />{salesText.buyers}</Button>
-        <Button type="button" size="sm" variant={salesView === "sales" ? "default" : "outline"} role="tab" aria-selected={salesView === "sales"} onClick={() => selectTab("sales")}><ShoppingCart className="mr-2 size-4" />{salesText.sales}</Button>\n        <Button type="button" size="sm" variant={salesView === "invoices" ? "default" : "outline"} role="tab" aria-selected={salesView === "invoices"} onClick={() => selectTab("factures")}><FileText className="mr-2 size-4" />{l.facturesTab}</Button>
+        <Button type="button" size="sm" variant={salesView === "sales" ? "default" : "outline"} role="tab" aria-selected={salesView === "sales"} onClick={() => selectTab("sales")}><ShoppingCart className="mr-2 size-4" />{salesText.sales}</Button>
+        <Button type="button" size="sm" variant={salesView === "invoices" ? "default" : "outline"} role="tab" aria-selected={salesView === "invoices"} onClick={() => selectTab("factures")}><FileText className="mr-2 size-4" />{l.facturesTab}</Button>
       </div>}
 
       {tab === "sales" && salesView === "buyers" && <div className="space-y-5">
