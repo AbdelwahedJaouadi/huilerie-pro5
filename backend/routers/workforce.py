@@ -12,7 +12,7 @@ from pymongo.errors import DuplicateKeyError
 
 from lib.workforce_auth import require_workforce_admin
 from lib.db import db, run_transaction
-from lib.season import active_season
+from lib.season import active_season, season_prefix
 from accounting_foundation.treasury_posting import build_movement_document
 
 router = APIRouter(prefix="/workforce", tags=["workforce"])
@@ -751,7 +751,8 @@ async def create_worker_payment(body: WorkerPaymentInput, admin: dict = Depends(
             "reconciliation_basis": "ADMINISTRATIVE_WORKER_PAYMENT_RECORD",
             "remaining_after": format(remaining - amount, ".3f"),
         }
-        season_code = await active_season()
+        season = await active_season()
+        season_code = season_prefix(season)
         candidate = {
             "eligibility": "ELIGIBLE_FOR_REVIEW",
             "payment_method": body.payment_method,
@@ -790,7 +791,7 @@ async def create_worker_payment(body: WorkerPaymentInput, admin: dict = Depends(
         expense_label = "avance" if body.payment_kind == "ADVANCE" else "solde final"
         expense = {
             "id": expense_id,
-            "season": season_code,
+            "season": season,
             "expense_type": "WAGES",
             "description": f"Paiement salaire — {expense_label} {body.period} — {payment['worker_name_snapshot']}",
             "expense_date": today.isoformat(),
