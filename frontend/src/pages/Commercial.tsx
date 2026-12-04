@@ -3423,7 +3423,8 @@ export default function Commercial({ embeddedStockView }: { embeddedStockView?: 
       .oil-purchase-receipt-print .no-print { display: none !important; }
       .oil-purchase-statement-print,
       .oil-purchase-statement-print * { visibility: hidden !important; }
-      }`}         @page supplier-olive-qr-label { size: 50mm 50mm; margin: 0; }
+      }
+         @page supplier-olive-qr-label { size: 50mm 50mm; margin: 0; }
          .supplier-olive-qr-label-print { display: none; }
          @media print {
            body:has(.supplier-olive-qr-label-print) * { visibility: hidden !important; }
