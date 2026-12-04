@@ -931,6 +931,10 @@ async def sync_accounting_expense_treasury_movements(user: dict = Depends(requir
     created = 0
     unresolved: list[str] = []
     for expense in expenses:
+        # Payroll payments already create their own WORKER_PAYMENT treasury movement.
+        # Never mirror their linked accounting expense as a second cash/bank outflow.
+        if expense.get("source_type") == "WORKER_PAYMENT" or expense.get("worker_payment_id"):
+            continue
         source_id = str(expense.get("id") or "")
         if not source_id:
             continue
