@@ -50,7 +50,7 @@ export default function TraceabilityAuditReport({lang}:{lang:string}){
  },[loads.data,invoiceMap,olives.data,oils.data,production.data,transfers.data,sales.data,supplierMap,buyerMap,expenses.data,incomes.data,treasury.data,start,end,ar]);
  const allQueries=[loads,invoices,olives,oils,production,transfers,sales,suppliers,buyers,expenses,incomes,treasury,overview];
  const loading=allQueries.some(q=>q.isLoading);const errors=allQueries.filter(q=>q.isError);
- const totals=rows.reduce((a,r)=>({income:a.income+r.income,expense:a.expense+r.expense}),{income:0,expense:0});
+ const totals=rows.filter(r=>!r.key.startsWith("treasury:")).reduce((a,r)=>({income:a.income+r.income,expense:a.expense+r.expense}),{income:0,expense:0});
  const bank= (treasury.data||[]).reduce((a,r)=>({in:a.in+(r.direction==="IN"?num(r.amount_tnd):0),out:a.out+(r.direction==="OUT"?num(r.amount_tnd):0)}),{in:0,out:0});
  const exportCsv=()=>{const h=["Date","Opération","Code","Tiers","Détail","Quantité","Unité","Entrée TND","Sortie TND","Compte","Mode / état"];const data=[h,...rows.map(r=>[r.date,r.category,r.code,r.party,r.detail,r.quantity,r.unit,r.income||"",r.expense||"",r.account,r.method+" "+r.status])];const csv=data.map(r=>r.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(";")).join("\r\n");const blob=new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="rapport-general-tracabilite-audit.csv";a.click();URL.revokeObjectURL(url);};
  return <div className="space-y-4" dir={ar?"rtl":"ltr"}>
