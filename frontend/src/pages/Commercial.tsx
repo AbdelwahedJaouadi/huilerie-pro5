@@ -3433,6 +3433,7 @@ export default function Commercial({ embeddedStockView }: { embeddedStockView?: 
            .supplier-olive-qr-label-print .supplier-olive-qr-label-code { display: block !important; width: 40mm !important; height: 40mm !important; flex: 0 0 40mm !important; }
            .supplier-olive-qr-label-print span { color: #000 !important; font-family: monospace !important; font-size: 8pt !important; font-weight: 700 !important; line-height: 1 !important; white-space: nowrap !important; }
          }
+      `}
 </style>
 
     </div>
