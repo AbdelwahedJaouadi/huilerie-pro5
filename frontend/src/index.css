@@ -151,13 +151,18 @@
     padding: 0 !important;
     overflow: hidden !important;
   }
+  @page qr-label {
+    size: 50mm 50mm;
+    margin: 0;
+  }
   body:has(.print-label-sheet) .print-label-sheet {
     display: block !important;
     position: fixed;
+    page: qr-label;
     top: 0;
     left: 0;
     width: 50mm;
-    height: 55mm;
+    height: 50mm;
     margin: 0;
     padding: 0;
     overflow: hidden;
@@ -170,9 +175,9 @@
   .print-label-area {
     display: flex;
     width: 50mm;
-    min-height: 55mm;
+    height: 50mm;
     margin: 0;
-    padding: 3mm;
+    padding: 1.5mm;
     flex-direction: column;
     align-items: center;
     justify-content: center;
@@ -181,13 +186,25 @@
     background: #fff;
     border: 0;
     box-sizing: border-box;
+    break-inside: avoid;
+    page-break-inside: avoid;
     visibility: visible !important;
   }
   .print-label-area * { visibility: visible !important; }
-  .print-label-area [data-testid="intake-ticket-qrcode"] svg {
+  .print-label-area .print-label-qr {
+    display: block;
     width: 40mm !important;
     height: 40mm !important;
-    display: block;
+    flex: 0 0 40mm;
+  }
+  .print-label-code {
+    max-width: 100%;
+    color: #000;
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 8pt;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
   }
   body * { visibility: hidden; }
   .print-area, .print-area * { visibility: visible; }
