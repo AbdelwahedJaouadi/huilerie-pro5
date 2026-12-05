@@ -265,7 +265,7 @@ export default function Comptabilite() {
       <p className="w-full text-xs text-stone-500">{ar ? "تُطبّق الفترة على الجداول والمؤشرات المالية والمداخيل والمصاريف." : "La période s’applique aux tableaux, indicateurs, revenus et dépenses."}</p>
     </div>
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4 print:hidden">
-      <Card className="sm:col-span-2 xl:col-span-2 border-amber-200 bg-amber-50/50 shadow-sm">
+      <Card className="sm:col-span-2 xl:col-span-2 border-yellow-300 bg-yellow-100 shadow-sm">
         <CardHeader className="pb-2">
           <CardTitle className="text-sm">{ar ? "مشتريات الزيتون ودفعات وديون المزوّدين" : "Achats, paiements et dettes fournisseurs"}</CardTitle>
           <CardDescription>{ar ? "ملخص موحّد لمشتريات المزوّدين وتسديداتها والرصيد المتبقي" : "Synthèse des achats fournisseurs, des règlements et du solde restant dû"}</CardDescription>
@@ -288,7 +288,7 @@ export default function Comptabilite() {
           </div>
         </CardContent>
       </Card>
-      <Card className="sm:col-span-2 xl:col-span-2 border-sky-200 bg-sky-50/50 shadow-sm">
+      <Card className="sm:col-span-2 xl:col-span-2 border-orange-300 bg-orange-100 shadow-sm">
         <CardHeader className="pb-2">
           <CardTitle className="text-sm">{ar ? "مشتريات ودفعات الحرفاء" : "Achats et paiements clients"}</CardTitle>
           <CardDescription>{ar ? "ملخص موحّد لمشتريات الزيت والزيتون والدفعات المسددة للحرفاء" : "Synthèse regroupée des achats d’huile, d’olives et des paiements effectués aux clients"}</CardDescription>
