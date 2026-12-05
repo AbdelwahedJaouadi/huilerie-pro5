@@ -267,8 +267,24 @@ export default function Comptabilite() {
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4 print:hidden">
       <Metric title={ar ? "شراء الزيت من الحرفاء" : "Achats d’huile aux clients"} value={fmt(calculated.customerOilPurchaseTotal)} detail={ar ? "سندات BAH · معروضة بشكل منفصل عن مشتريات المزوّدين" : "Bons BAH · présentés séparément des achats fournisseurs"} icon={Package} tone="gold" />
       <Metric title={ar ? "ديون المزوّدين" : "Dettes fournisseurs"} value={fmt(calculated.supplierOutstanding)} detail={ar ? "الرصيد المتبقي للدفع للمزوّدين" : "Solde restant à payer aux fournisseurs"} icon={AlertTriangle} tone="orange" />
-      <Metric title={ar ? "مشتريات الزيتون من المزوّدين" : "Achats d’olives fournisseurs"} value={fmt(calculated.stockPurchases)} detail={ar ? "إجمالي المشتريات المصادق عليها · GS" : "Montant total des achats approuvés · GS"} icon={Package} tone="gold" />
-      <Metric title={ar ? "دفعات المزوّدين" : "Paiements fournisseurs"} value={fmt(calculated.supplierPaid)} detail={ar ? "المبالغ المدفوعة فعلياً للمزوّدين" : "Sommes réellement réglées aux fournisseurs"} icon={Wallet} tone="rose" />
+      <Card className="sm:col-span-2 xl:col-span-2 border-amber-200 bg-amber-50/50 shadow-sm">
+        <CardHeader className="pb-2">
+          <CardTitle className="text-sm">{ar ? "مشتريات الزيتون ودفعات المزوّدين" : "Achats d’olives fournisseurs et paiements fournisseurs"}</CardTitle>
+          <CardDescription>{ar ? "ملخص موحّد للمشتريات وتسديداتها" : "Synthèse regroupée des achats et de leurs règlements"}</CardDescription>
+        </CardHeader>
+        <CardContent className="grid grid-cols-1 gap-3 pt-0 sm:grid-cols-2">
+          <div className="min-w-0 rounded-lg border border-amber-200/80 bg-white/80 p-3">
+            <div className="flex items-center gap-2 text-sm font-medium text-stone-700"><Package className="size-4 text-amber-700" />{ar ? "مشتريات الزيتون من المزوّدين" : "Achats d’olives fournisseurs"}</div>
+            <div className="mt-2 text-xl font-bold tabular-nums text-stone-950">{fmt(calculated.stockPurchases)}</div>
+            <p className="mt-1 text-xs text-stone-500">{ar ? "إجمالي المشتريات المصادق عليها · GS" : "Montant total des achats approuvés · GS"}</p>
+          </div>
+          <div className="min-w-0 rounded-lg border border-rose-200/80 bg-white/80 p-3">
+            <div className="flex items-center gap-2 text-sm font-medium text-stone-700"><Wallet className="size-4 text-rose-700" />{ar ? "دفعات المزوّدين" : "Paiements fournisseurs"}</div>
+            <div className="mt-2 text-xl font-bold tabular-nums text-stone-950">{fmt(calculated.supplierPaid)}</div>
+            <p className="mt-1 text-xs text-stone-500">{ar ? "المبالغ المدفوعة فعلياً للمزوّدين" : "Sommes réellement réglées aux fournisseurs"}</p>
+          </div>
+        </CardContent>
+      </Card>
       <Metric title={ar ? "شراء الزيتون من الحرفاء" : "Achats d’olives aux clients"} value={fmt(calculated.customerOlivePurchaseTotal)} detail={ar ? "سندات BAH · معروضة بشكل منفصل عن مشتريات المزوّدين" : "Bons BAH · présentés séparément des achats fournisseurs"} icon={Package} tone="orange" />
       <Metric title={ar ? "مبيعات الزيت GS" : "Ventes d’huile GS"} value={fmt(calculated.salesRevenue)} detail={ar ? "المبالغ المقبوضة فعلياً من المبيعات · الموسم الحالي" : "Montants réellement encaissés sur les ventes · saison active"} icon={TrendingUp} tone="sky" />
       <Metric title={ar ? "مداخيل الخدمات" : "Revenus de prestation"} value={fmt(calculated.serviceRevenue)} detail={ar ? "المبالغ المقبوضة فعلياً مقابل الخدمات · الموسم الحالي" : "Montants réellement encaissés sur les prestations · saison active"} icon={TrendingUp} tone="olive" />
