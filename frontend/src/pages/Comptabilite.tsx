@@ -266,7 +266,6 @@ export default function Comptabilite() {
     </div>
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4 print:hidden">
       <Metric title={ar ? "شراء الزيت من الحرفاء" : "Achats d’huile aux clients"} value={fmt(calculated.customerOilPurchaseTotal)} detail={ar ? "سندات BAH · معروضة بشكل منفصل عن مشتريات المزوّدين" : "Bons BAH · présentés séparément des achats fournisseurs"} icon={Package} tone="gold" />
-      <Metric title={ar ? "ديون المزوّدين" : "Dettes fournisseurs"} value={fmt(calculated.supplierOutstanding)} detail={ar ? "الرصيد المتبقي للدفع للمزوّدين" : "Solde restant à payer aux fournisseurs"} icon={AlertTriangle} tone="orange" />
       <Card className="sm:col-span-2 xl:col-span-3 border-amber-200 bg-amber-50/50 shadow-sm">
         <CardHeader className="pb-2">
           <CardTitle className="text-sm">{ar ? "مشتريات الزيتون ودفعات وديون المزوّدين" : "Achats, paiements et dettes fournisseurs"}</CardTitle>
