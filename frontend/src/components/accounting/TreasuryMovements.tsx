@@ -56,6 +56,20 @@ export default function TreasuryMovements(){
       return true;
     }).sort((a,b)=>b.date.localeCompare(a.date)||a.reference.localeCompare(b.reference));
   },[registerQuery.data,previewQuery.data,accountId,direction,status,startDate,endDate,ar]);
+  const totals=useMemo(()=>{
+    const accounts=new Map((accountQuery.data?.accounts||[]).map(a=>[a.id,a.account_type]));
+    const result={cashIn:0,cashOut:0,bankIn:0,bankOut:0};
+    for(const row of rows){
+      const type=accounts.get(row.accountId);
+      const amount=Number(String(row.amount||"0").replace(/\\s/g,"").replace(",","."));
+      if(!Number.isFinite(amount))continue;
+      if(type==="CASH"&&row.direction==="IN")result.cashIn+=amount;
+      else if(type==="CASH"&&row.direction==="OUT")result.cashOut+=amount;
+      else if(type==="BANK"&&row.direction==="IN")result.bankIn+=amount;
+      else if(type==="BANK"&&row.direction==="OUT")result.bankOut+=amount;
+    }
+    return result;
+  },[rows,accountQuery.data]);
   const reset=()=>{setAccountId("");setDirection("");setStatus("");setStartDate("");setEndDate("");};
   if(registerQuery.isPending||previewQuery.isPending)return <p className="p-4 text-sm text-stone-500">{ar?"جارٍ تحميل حركات الخزينة…":"Chargement des mouvements de trésorerie…"}</p>;
   if(registerQuery.isError||previewQuery.isError||!registerQuery.data||!previewQuery.data)return <Card className="border-red-200"><CardContent className="flex items-center gap-3 p-4 text-red-800"><AlertTriangle className="size-5"/>{ar?"تعذّر تحميل الحركات.":"Impossible de charger les mouvements."}<button type="button" onClick={()=>{void registerQuery.refetch();void previewQuery.refetch();}} className="ms-auto inline-flex items-center gap-2 rounded-lg border px-3 py-2"><RefreshCw className="size-4"/>{ar?"إعادة المحاولة":"Réessayer"}</button></CardContent></Card>;
@@ -69,6 +83,12 @@ export default function TreasuryMovements(){
         <label className="grid gap-1 text-xs font-medium text-stone-600"><span>État de règlement</span><select value={status} onChange={e=>setStatus(e.target.value)} className="rounded-lg border bg-white px-3 py-2 text-sm"><option value="">{ar?"كل الحالات":"Tous les états"}</option><option value="PROPOSAL_READY">{ar?"مقترح للتسجيل":"À enregistrer"}</option><option value="PROPOSAL_BLOCKED">{ar?"مقترح موقوف":"Bloquée"}</option><option value="CASH_RECORDED">Espèces enregistrées</option><option value="PENDING_BANK_CONFIRMATION">Virement en attente</option><option value="PENDING_CHEQUE_CLEARANCE">Chèque en attente</option><option value="CHEQUE_CLEARED">Chèque encaissé</option><option value="PENDING_REVIEW">{ar?"قيد المراجعة":"À vérifier"}</option></select></label>
         <label className="grid gap-1 text-xs font-medium text-stone-600"><span>{ar?"من تاريخ":"Du"}</span><input type="date" value={startDate} max={endDate||undefined} onChange={e=>setStartDate(e.target.value)} className="rounded-lg border bg-white px-3 py-2 text-sm"/></label>
         <label className="grid gap-1 text-xs font-medium text-stone-600"><span>{ar?"إلى تاريخ":"Au"}</span><input type="date" value={endDate} min={startDate||undefined} onChange={e=>setEndDate(e.target.value)} className="rounded-lg border bg-white px-3 py-2 text-sm"/></label>
+      </div>
+      <div className="grid grid-cols-4 gap-2 rounded-lg border bg-stone-50 px-3 py-2 text-xs sm:text-sm">
+        <div className="min-w-0"><p className="truncate text-stone-500">{ar?"دخول الصندوق":"Entrées caisse"}</p><p className="font-bold tabular-nums text-emerald-700">{money(String(totals.cashIn.toFixed(3)))} TND</p></div>
+        <div className="min-w-0"><p className="truncate text-stone-500">{ar?"خروج الصندوق":"Sorties caisse"}</p><p className="font-bold tabular-nums text-red-600">{money(String(totals.cashOut.toFixed(3)))} TND</p></div>
+        <div className="min-w-0"><p className="truncate text-stone-500">{ar?"دخول البنك":"Entrées banque"}</p><p className="font-bold tabular-nums text-emerald-700">{money(String(totals.bankIn.toFixed(3)))} TND</p></div>
+        <div className="min-w-0"><p className="truncate text-stone-500">{ar?"خروج البنك":"Sorties banque"}</p><p className="font-bold tabular-nums text-red-600">{money(String(totals.bankOut.toFixed(3)))} TND</p></div>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm text-stone-600">{ar?"الحركات المعروضة":"Mouvements affichés"}: <strong>{rows.length}</strong> · {ar?"المسجلة":"Enregistrés"}: {register.total_count} · {ar?"المقترحات":"Propositions"}: {preview.summary.candidate_count}</p><button type="button" onClick={reset} className="rounded-lg border px-3 py-2 text-xs font-semibold text-stone-700">{ar?"إزالة المرشحات":"Effacer les filtres"}</button></div>
       {rows.length===0?<p className="rounded-lg bg-stone-50 p-4 text-sm text-stone-500">{ar?"لا توجد حركات مطابقة للمرشحات.":"Aucun mouvement ne correspond aux filtres."}</p>:
