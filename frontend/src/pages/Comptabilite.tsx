@@ -96,29 +96,29 @@ function Metric({ title, value, detail, icon: Icon, tone }: {
   />;
 }
 
-function DataTable({ title, description, rows, columns, empty }: {
+function DataTable({ title, description, rows, columns, empty, embedded = false }: {
   title: string; description: string; rows: Row[];
   columns: Array<{ label: string; render: (row: Row) => ReactNode }>;
-  empty: string;
+  empty: string; embedded?: boolean;
 }) {
+  const content = rows.length === 0 ? <p className="rounded-lg bg-stone-50 p-4 text-sm text-stone-500">{empty}</p> :
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[620px] text-sm">
+        <thead><tr className="border-b text-left text-xs text-stone-500">
+          {columns.map((col) => <th key={col.label} className="px-3 py-2 font-semibold">{col.label}</th>)}
+        </tr></thead>
+        <tbody>{rows.map((row, index) => <tr key={String(row.id || row.document_number || index)} className="border-b last:border-0 hover:bg-stone-50/70">
+          {columns.map((col) => <td key={col.label} className="px-3 py-2.5 align-top text-stone-700">{col.render(row)}</td>)}
+        </tr>)}</tbody>
+      </table>
+    </div>;
+  if (embedded) return <section className="space-y-2">
+    <div><h3 className="text-sm font-semibold text-stone-800">{title}</h3><p className="text-xs text-stone-500">{description}</p></div>
+    {content}
+  </section>;
   return <Card className="border-stone-200 shadow-sm">
-    <CardHeader className="pb-3">
-      <CardTitle className="text-base">{title}</CardTitle>
-      <CardDescription>{description}</CardDescription>
-    </CardHeader>
-    <CardContent>
-      {rows.length === 0 ? <p className="rounded-lg bg-stone-50 p-4 text-sm text-stone-500">{empty}</p> :
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[620px] text-sm">
-            <thead><tr className="border-b text-left text-xs text-stone-500">
-              {columns.map((col) => <th key={col.label} className="px-3 py-2 font-semibold">{col.label}</th>)}
-            </tr></thead>
-            <tbody>{rows.map((row, index) => <tr key={String(row.id || row.document_number || index)} className="border-b last:border-0 hover:bg-stone-50/70">
-              {columns.map((col) => <td key={col.label} className="px-3 py-2.5 align-top text-stone-700">{col.render(row)}</td>)}
-            </tr>)}</tbody>
-          </table>
-        </div>}
-    </CardContent>
+    <CardHeader className="pb-3"><CardTitle className="text-base">{title}</CardTitle><CardDescription>{description}</CardDescription></CardHeader>
+    <CardContent>{content}</CardContent>
   </Card>;
 }
 
@@ -373,13 +373,20 @@ export default function Comptabilite() {
       </Card>
     </div>
 
-    <DataTable title={ar ? "شراء الزيتون من المزوّدين" : "Achats d’olives auprès des fournisseurs"} description={ar ? "جميع مشتريات الموسم المصادق عليها، مع قيمتها والدفعات المنجزة والرصيد المتبقي." : "Tous les achats approuvés de la saison active, avec leur montant, les règlements déjà effectués et le solde restant dû."} rows={calculated.supplierPurchases} empty={ar ? "لا توجد مشتريات مزوّدين مصادق عليها." : "Aucun achat fournisseur approuvé."} columns={[
+    <Card className="border-stone-200 shadow-sm">
+      <CardHeader className="pb-3">
+        <CardTitle className="text-base">{ar ? "مشتريات الزيتون ودفعات المزوّدين" : "Achats d’olives et paiements fournisseurs"}</CardTitle>
+        <CardDescription>{ar ? "متابعة مشتريات الزيتون من المزوّدين وتسديداتها في مجموعة واحدة، مع فصل واضح بين قيمة الشراء وحركات الدفع." : "Vue regroupée des achats d’olives fournisseurs et de leurs règlements, en distinguant les montants d’achat des paiements effectués."}</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-6">
+    <DataTable title={ar ? "شراء الزيتون من المزوّدين" : "Achats d’olives auprès des fournisseurs"} description={ar ? "جميع مشتريات الموسم المصادق عليها، مع قيمتها والدفعات المنجزة والرصيد المتبقي." : "Tous les achats approuvés de la saison active, avec leur montant, les règlements déjà effectués et le solde restant dû."} rows={calculated.supplierPurchases} empty={ar ? "لا توجد مشتريات مزوّدين مصادق عليها." : "Aucun achat fournisseur approuvé."} embedded columns={[
       {label: ar ? "التاريخ" : "Date",render:r=>dateOf(r)}, {label: ar ? "السند" : "Bon",render:r=>r.document_number || "—"}, {label: ar ? "المزوّد" : "Fournisseur",render:r=>r.supplier_name || "—"}, {label: ar ? "الكمية (كغ)" : "Quantité (kg)",render:r=>fmt(r.total_quantity_kg)}, {label: ar ? "قيمة الشراء" : "Montant acheté",render:r=>fmt(r.total_amount_dt)}, {label: ar ? "المدفوع" : "Payé",render:r=>fmt(r.paid_amount_dt)}, {label: ar ? "المتبقي" : "Reste dû",render:r=>fmt(r.outstanding_amount_dt ?? r.total_amount_dt)}, {label: ar ? "الحالة" : "Statut",render:r=>r.payment_status === "PAID" ? (ar ? "مدفوع" : "Payé") : r.payment_status === "PARTIALLY_PAID" ? (ar ? "مدفوع جزئياً" : "Partiellement payé") : (ar ? "غير مدفوع" : "Non payé")}
     ]} />
-
-    <DataTable title={ar ? "دفعات المزوّدين" : "Règlements aux fournisseurs"} description={ar ? "كل دفعة مسجلة فعلياً في GS ومرتبطة بسند الشراء المعني. تخفّض هذه الدفعات الدين والخزينة ولا تُحتسب مرة ثانية كمشتريات." : "Chaque paiement réellement enregistré dans GS, relié au bon d’achat correspondant. Ces règlements diminuent la dette et la trésorerie; ils ne sont pas comptés une seconde fois comme achat."} rows={data.supplier_olive_purchase_payments || []} empty={ar ? "لا توجد دفعات للمزوّدين مسجلة لهذا الموسم." : "Aucun règlement fournisseur enregistré pour cette saison."} columns={[
+            <DataTable title={ar ? "دفعات المزوّدين" : "Règlements aux fournisseurs"} description={ar ? "كل دفعة مسجلة فعلياً في GS ومرتبطة بسند الشراء المعني. تخفّض هذه الدفعات الدين والخزينة ولا تُحتسب مرة ثانية كمشتريات." : "Chaque paiement réellement enregistré dans GS, relié au bon d’achat correspondant. Ces règlements diminuent la dette et la trésorerie; ils ne sont pas comptés une seconde fois comme achat."} rows={data.supplier_olive_purchase_payments || []} empty={ar ? "لا توجد دفعات للمزوّدين مسجلة لهذا الموسم." : "Aucun règlement fournisseur enregistré pour cette saison."} embedded columns={[
       {label: ar ? "التاريخ" : "Date",render:r=>String(r.payment_date || r.created_at || "—").slice(0,10)}, {label: ar ? "مرجع الدفع" : "Référence paiement",render:r=>r.document_number || "—"}, {label: ar ? "سند الشراء" : "Bon d’achat",render:r=>r.purchase_number || "—"}, {label: ar ? "المزوّد" : "Fournisseur",render:r=>r.supplier_name || "—"}, {label: ar ? "الطريقة" : "Mode",render:r=>(ar ? paymentLabelsAr[r.method] : paymentLabels[r.method]) || r.method || "—"}, {label: ar ? "المرجع البنكي" : "Référence bancaire",render:r=>r.reference || "—"}, {label: ar ? "المبلغ المدفوع" : "Montant payé",render:r=>fmt(r.amount_tnd)}
     ]} />
+      </CardContent>
+    </Card>
 
     <DataTable title={ar ? "شراء الزيتون من الحرفاء" : "Achats d’olives aux clients"} description={ar ? "سندات BAH لنقل الملكية خلال الموسم الحالي. لا تشمل أمانة الحرفاء." : "Bons BAH de transfert de propriété de la saison active. La garde client est exclue."} rows={calculated.customerOlivePurchases} empty={ar ? "لا توجد عمليات شراء زيتون من الحرفاء مسجلة." : "Aucun achat d’olives auprès d’un client enregistré."} columns={[
       {label: ar ? "التاريخ" : "Date",render:r=>dateOf(r)}, {label: ar ? "سند الشراء" : "Bon d’achat",render:r=>r.document_number || "—"}, {label: ar ? "الحريف" : "Client",render:r=>r.customer_name || "—"}, {label: ar ? "التتبع" : "Traçabilité",render:r=>r.traceability_code || "—"}, {label: ar ? "الكمية (كغ)" : "Quantité (kg)",render:r=>n(r.quantity_kg).toLocaleString("fr-TN")}, {label: ar ? "السعر / كغ" : "Prix / kg",render:r=>fmt(r.unit_price_tnd_per_kg)}, {label: ar ? "المبلغ" : "Montant",render:r=>fmt(r.agreed_amount_tnd)}, {label: ar ? "المدفوع" : "Payé",render:r=>fmt(r.paid_amount_tnd)}, {label: ar ? "المتبقي" : "Reste dû",render:r=>fmt(r.outstanding_amount_tnd)}
