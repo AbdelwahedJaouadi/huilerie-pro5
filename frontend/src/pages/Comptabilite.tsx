@@ -267,12 +267,12 @@ export default function Comptabilite() {
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4 print:hidden">
       <Metric title={ar ? "شراء الزيت من الحرفاء" : "Achats d’huile aux clients"} value={fmt(calculated.customerOilPurchaseTotal)} detail={ar ? "سندات BAH · معروضة بشكل منفصل عن مشتريات المزوّدين" : "Bons BAH · présentés séparément des achats fournisseurs"} icon={Package} tone="gold" />
       <Metric title={ar ? "ديون المزوّدين" : "Dettes fournisseurs"} value={fmt(calculated.supplierOutstanding)} detail={ar ? "الرصيد المتبقي للدفع للمزوّدين" : "Solde restant à payer aux fournisseurs"} icon={AlertTriangle} tone="orange" />
-      <Card className="sm:col-span-2 xl:col-span-2 border-amber-200 bg-amber-50/50 shadow-sm">
+      <Card className="sm:col-span-2 xl:col-span-3 border-amber-200 bg-amber-50/50 shadow-sm">
         <CardHeader className="pb-2">
-          <CardTitle className="text-sm">{ar ? "مشتريات الزيتون ودفعات المزوّدين" : "Achats d’olives fournisseurs et paiements fournisseurs"}</CardTitle>
-          <CardDescription>{ar ? "ملخص موحّد للمشتريات وتسديداتها" : "Synthèse regroupée des achats et de leurs règlements"}</CardDescription>
+          <CardTitle className="text-sm">{ar ? "مشتريات الزيتون ودفعات وديون المزوّدين" : "Achats, paiements et dettes fournisseurs"}</CardTitle>
+          <CardDescription>{ar ? "ملخص موحّد لمشتريات المزوّدين وتسديداتها والرصيد المتبقي" : "Synthèse des achats fournisseurs, des règlements et du solde restant dû"}</CardDescription>
         </CardHeader>
-        <CardContent className="grid grid-cols-1 gap-3 pt-0 sm:grid-cols-2">
+        <CardContent className="grid grid-cols-1 gap-3 pt-0 sm:grid-cols-3">
           <div className="min-w-0 rounded-lg border border-amber-200/80 bg-white/80 p-3">
             <div className="flex items-center gap-2 text-sm font-medium text-stone-700"><Package className="size-4 text-amber-700" />{ar ? "مشتريات الزيتون من المزوّدين" : "Achats d’olives fournisseurs"}</div>
             <div className="mt-2 text-xl font-bold tabular-nums text-stone-950">{fmt(calculated.stockPurchases)}</div>
@@ -282,6 +282,11 @@ export default function Comptabilite() {
             <div className="flex items-center gap-2 text-sm font-medium text-stone-700"><Wallet className="size-4 text-rose-700" />{ar ? "دفعات المزوّدين" : "Paiements fournisseurs"}</div>
             <div className="mt-2 text-xl font-bold tabular-nums text-stone-950">{fmt(calculated.supplierPaid)}</div>
             <p className="mt-1 text-xs text-stone-500">{ar ? "المبالغ المدفوعة فعلياً للمزوّدين" : "Sommes réellement réglées aux fournisseurs"}</p>
+          </div>
+          <div className="min-w-0 rounded-lg border border-orange-200/80 bg-white/80 p-3">
+            <div className="flex items-center gap-2 text-sm font-medium text-stone-700"><AlertTriangle className="size-4 text-orange-700" />{ar ? "ديون المزوّدين" : "Dettes fournisseurs"}</div>
+            <div className="mt-2 text-xl font-bold tabular-nums text-stone-950">{fmt(calculated.supplierOutstanding)}</div>
+            <p className="mt-1 text-xs text-stone-500">{ar ? "الرصيد المتبقي للدفع للمزوّدين" : "Solde restant à payer aux fournisseurs"}</p>
           </div>
         </CardContent>
       </Card>
