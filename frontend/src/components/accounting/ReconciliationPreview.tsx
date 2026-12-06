@@ -58,10 +58,11 @@ const amountText = (row: Candidate) => row.amount == null ? "—" : `${row.amoun
 
 function Metric({ title, value, detail, tone }: { title: string; value: number; detail: string; tone: "green" | "amber" | "red" | "slate" }) {
   const styles = {
-    green: "border-emerald-200 bg-emerald-50 text-emerald-900",
-    amber: "border-amber-200 bg-amber-50 text-amber-900",
-    red: "border-red-200 bg-red-50 text-red-900",
-    slate: "border-stone-200 bg-stone-50 text-stone-800",
+    // First two summary cards use the yellow palette; the last two use orange.
+    green: "border-yellow-300 bg-[#fef08a] text-yellow-950",
+    amber: "border-orange-300 bg-[#ffedd5] text-orange-950",
+    red: "border-orange-300 bg-[#ffedd5] text-orange-950",
+    slate: "border-yellow-300 bg-[#fef08a] text-yellow-950",
   };
   return <Card className={styles[tone]}><CardContent className="p-4">
     <p className="text-sm font-medium opacity-80">{title}</p>
