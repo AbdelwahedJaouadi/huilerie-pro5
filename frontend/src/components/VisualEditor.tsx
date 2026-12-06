@@ -96,6 +96,40 @@ export default function VisualEditor() {
 
   useEffect(() => {
     if (!enabled) return;
+    let drag: { x: number; y: number; originX: number; originY: number } | null = null;
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target;
+      const selected = selectedRef.current;
+      if (!(target instanceof HTMLElement) || target.closest("[data-visual-editor]") || !selected) return;
+      if (target !== selected && !selected.contains(target)) return;
+      drag = { x: event.clientX, y: event.clientY, originX: draft?.translateX || 0, originY: draft?.translateY || 0 };
+      event.preventDefault();
+    };
+    const onPointerMove = (event: PointerEvent) => {
+      if (!drag) return;
+      const nextX = drag.originX + event.clientX - drag.x;
+      const nextY = drag.originY + event.clientY - drag.y;
+      setDraft((current) => {
+        if (!current) return current;
+        const next = { ...current, translateX: nextX, translateY: nextY };
+        if (selectedRef.current) applyRule(selectedRef.current, next);
+        setSaved(false);
+        return next;
+      });
+    };
+    const onPointerUp = () => { drag = null; };
+    document.addEventListener("pointerdown", onPointerDown, true);
+    document.addEventListener("pointermove", onPointerMove, true);
+    document.addEventListener("pointerup", onPointerUp, true);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown, true);
+      document.removeEventListener("pointermove", onPointerMove, true);
+      document.removeEventListener("pointerup", onPointerUp, true);
+    };
+  }, [enabled, draft?.translateX, draft?.translateY]);
+
+  useEffect(() => {
+    if (!enabled) return;
     const onClick = (event: MouseEvent) => {
       const target = event.target;
       if (!(target instanceof HTMLElement) || target.closest("[data-visual-editor]")) return;
@@ -173,7 +207,7 @@ export default function VisualEditor() {
               <button type="button" onClick={() => { setEnabled(false); setDraft(null); selectedRef.current = null; }} aria-label="Fermer"><X className="size-4" /></button>
             </div>
             <div className="space-y-3 p-4">
-              <p className="text-xs text-stone-600">Cliquez sur un élément de la page pour le sélectionner. Les changements sont visuels et ne modifient aucune opération ni donnée financière.</p>
+              <p className="text-xs text-stone-600">Cliquez sur un élément pour le sélectionner, puis faites-le glisser pour le déplacer. Les changements sont visuels et ne modifient aucune opération ni donnée financière.</p>
               {draft ? (
                 <>
                   <div className="rounded-lg bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-900">Élément : {draft.label}</div>
