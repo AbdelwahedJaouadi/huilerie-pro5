@@ -1983,7 +1983,7 @@ export default function Commercial({ embeddedStockView }: { embeddedStockView?: 
           <meta name="viewport" content="width=device-width, initial-scale=1" />
           <title>${lang === "ar" ? "كشف حساب الحريف" : "Relevé de compte client"}</title>
           <style>
-            @page { size: A4 portrait; margin: 10mm; }
+            @page { size: A4 portrait; margin: 5mm 5mm 5mm 5mm !important; }
             html, body { margin: 0; padding: 0; background: #fff; color: #111; font-family: Arial, sans-serif; }
             body { width: 100%; }
             .print-document { display: block; width: 100%; }
