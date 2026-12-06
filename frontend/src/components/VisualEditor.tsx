@@ -1,0 +1,209 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Check, Edit3, Eye, RotateCcw, Save, X } from "lucide-react";
+
+type EditRule = {
+  backgroundColor?: string;
+  color?: string;
+  fontSize?: string;
+  borderRadius?: string;
+  translateX?: number;
+  translateY?: number;
+  display?: "none" | "block";
+  text?: string;
+};
+type RuleMap = Record<string, EditRule>;
+type Draft = EditRule & { selector: string; label: string };
+
+const STORAGE_KEY = "oroverde-visual-edits-v1";
+
+function readRules(): RuleMap {
+  try {
+    const value = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+    return value && typeof value === "object" ? value as RuleMap : {};
+  } catch {
+    return {};
+  }
+}
+
+function selectorFor(element: HTMLElement): string {
+  if (element.dataset.testid) return '[data-testid="' + element.dataset.testid.replace(/"/g, '\\"') + '"]';
+  if (element.id) return "#" + CSS.escape(element.id);
+  const parts: string[] = [];
+  let node: HTMLElement | null = element;
+  while (node && node !== document.body && parts.length < 7) {
+    let part = node.tagName.toLowerCase();
+    const parent: HTMLElement | null = node.parentElement;
+    if (parent) {
+      const siblings = Array.from(parent.children).filter((child) => child.tagName === node!.tagName);
+      if (siblings.length > 1) part += ":nth-of-type(" + (siblings.indexOf(node) + 1) + ")";
+    }
+    parts.unshift(part);
+    node = parent;
+  }
+  return "main " + parts.join(" > ");
+}
+
+function applyRule(element: HTMLElement, rule: EditRule) {
+  if (rule.backgroundColor !== undefined) element.style.setProperty("background-color", rule.backgroundColor);
+  if (rule.color !== undefined) element.style.setProperty("color", rule.color);
+  if (rule.fontSize !== undefined) element.style.setProperty("font-size", rule.fontSize);
+  if (rule.borderRadius !== undefined) element.style.setProperty("border-radius", rule.borderRadius);
+  if (rule.translateX !== undefined || rule.translateY !== undefined) {
+    element.style.setProperty("transform", "translate(" + (rule.translateX || 0) + "px, " + (rule.translateY || 0) + "px)");
+  }
+  if (rule.display !== undefined) element.style.setProperty("display", rule.display);
+  if (rule.text !== undefined && element.children.length === 0 && element.textContent !== rule.text) element.textContent = rule.text;
+}
+
+function applyAllRules(rules: RuleMap) {
+  for (const [key, rule] of Object.entries(rules)) {
+    const splitAt = key.indexOf("::");
+    if (splitAt < 0 || key.slice(0, splitAt) !== window.location.pathname) continue;
+    try {
+      const element = document.querySelector<HTMLElement>(key.slice(splitAt + 2));
+      if (element) applyRule(element, rule);
+    } catch {
+      // Ignore stale selectors after a page's structure changes.
+    }
+  }
+}
+
+export default function VisualEditor() {
+  const [enabled, setEnabled] = useState(false);
+  const [rules, setRules] = useState<RuleMap>(() => readRules());
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [saved, setSaved] = useState(false);
+  const selectedRef = useRef<HTMLElement | null>(null);
+  const key = useMemo(() => draft ? window.location.pathname + "::" + draft.selector : "", [draft]);
+
+  useEffect(() => {
+    applyAllRules(rules);
+    const observer = new MutationObserver(() => applyAllRules(rules));
+    observer.observe(document.body, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [rules]);
+
+  const updateDraft = useCallback((patch: Partial<Draft>) => {
+    setDraft((current) => {
+      if (!current) return current;
+      const next = { ...current, ...patch };
+      if (selectedRef.current) applyRule(selectedRef.current, next);
+      setSaved(false);
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!enabled) return;
+    const onClick = (event: MouseEvent) => {
+      const target = event.target;
+      if (!(target instanceof HTMLElement) || target.closest("[data-visual-editor]")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      event.stopImmediatePropagation();
+      const element = target.closest<HTMLElement>("main *") || target;
+      selectedRef.current = element;
+      const computed = window.getComputedStyle(element);
+      const selector = selectorFor(element);
+      const existing = rules[window.location.pathname + "::" + selector] || {};
+      setDraft({
+        selector,
+        label: element.tagName.toLowerCase() + (element.dataset.testid ? " · " + element.dataset.testid : ""),
+        backgroundColor: existing.backgroundColor ?? (computed.backgroundColor === "rgba(0, 0, 0, 0)" ? "" : computed.backgroundColor),
+        color: existing.color ?? computed.color,
+        fontSize: existing.fontSize ?? computed.fontSize,
+        borderRadius: existing.borderRadius ?? computed.borderRadius,
+        translateX: existing.translateX ?? 0,
+        translateY: existing.translateY ?? 0,
+        display: existing.display,
+        text: existing.text ?? (element.children.length === 0 ? element.textContent || "" : undefined),
+      });
+      setSaved(false);
+    };
+    document.addEventListener("click", onClick, true);
+    return () => document.removeEventListener("click", onClick, true);
+  }, [enabled, rules]);
+
+  const save = () => {
+    if (!draft) return;
+    const next = { ...rules, [key]: {
+      backgroundColor: draft.backgroundColor,
+      color: draft.color,
+      fontSize: draft.fontSize,
+      borderRadius: draft.borderRadius,
+      translateX: draft.translateX,
+      translateY: draft.translateY,
+      display: draft.display,
+      text: draft.text,
+    } };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    setRules(next);
+    setSaved(true);
+  };
+
+  const undo = () => {
+    const next = { ...rules };
+    delete next[key];
+    setRules(next);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    selectedRef.current = null;
+    setDraft(null);
+    setSaved(false);
+  };
+
+  const field = (label: string, value: string | number | undefined, onChange: (value: string) => void, type = "text") => (
+    <label className="block space-y-1 text-xs font-semibold text-stone-700">
+      <span>{label}</span>
+      <input type={type} value={value ?? ""} onChange={(event) => onChange(event.target.value)} className="w-full rounded-lg border border-stone-300 bg-white px-2.5 py-2 text-sm font-normal text-stone-900" />
+    </label>
+  );
+
+  return (
+    <>
+      <div data-visual-editor className="fixed bottom-24 right-4 z-[90]">
+        {!enabled ? (
+          <button type="button" onClick={() => setEnabled(true)} className="flex items-center gap-2 rounded-full bg-indigo-700 px-4 py-3 text-sm font-bold text-white shadow-xl hover:bg-indigo-800" title="Activer l’édition visuelle">
+            <Edit3 className="size-4" /> Modifier la page
+          </button>
+        ) : (
+          <div className="w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-indigo-200 bg-white text-stone-900 shadow-2xl">
+            <div className="flex items-center justify-between bg-indigo-800 px-4 py-3 text-white">
+              <div className="flex items-center gap-2 font-bold"><Edit3 className="size-4" /> Édition visuelle</div>
+              <button type="button" onClick={() => { setEnabled(false); setDraft(null); selectedRef.current = null; }} aria-label="Fermer"><X className="size-4" /></button>
+            </div>
+            <div className="space-y-3 p-4">
+              <p className="text-xs text-stone-600">Cliquez sur un élément de la page pour le sélectionner. Les changements sont visuels et ne modifient aucune opération ni donnée financière.</p>
+              {draft ? (
+                <>
+                  <div className="rounded-lg bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-900">Élément : {draft.label}</div>
+                  {draft.text !== undefined && field("Texte", draft.text, (text) => updateDraft({ text }))}
+                  <div className="grid grid-cols-2 gap-2">
+                    {field("Couleur du texte", draft.color, (color) => updateDraft({ color }), "color")}
+                    {field("Couleur du fond", draft.backgroundColor, (backgroundColor) => updateDraft({ backgroundColor }), "color")}
+                    {field("Taille du texte (px)", Number.parseFloat(draft.fontSize || "16"), (v) => updateDraft({ fontSize: v ? v + "px" : "" }), "number")}
+                    {field("Coins arrondis (px)", Number.parseFloat(draft.borderRadius || "0"), (v) => updateDraft({ borderRadius: v ? v + "px" : "" }), "number")}
+                    {field("Déplacement horizontal (px)", draft.translateX, (v) => updateDraft({ translateX: Number(v) }), "number")}
+                    {field("Déplacement vertical (px)", draft.translateY, (v) => updateDraft({ translateY: Number(v) }), "number")}
+                  </div>
+                  <label className="flex items-center gap-2 text-xs font-semibold text-stone-700">
+                    <input type="checkbox" checked={draft.display === "none"} onChange={(event) => updateDraft({ display: event.target.checked ? "none" : "block" })} />
+                    Masquer cet élément
+                  </label>
+                  <div className="flex gap-2">
+                    <button type="button" onClick={save} className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-emerald-700 px-3 py-2 text-sm font-bold text-white"><Save className="size-4" /> Enregistrer</button>
+                    <button type="button" onClick={undo} className="flex items-center gap-1 rounded-lg border border-stone-300 px-3 py-2 text-sm font-semibold"><RotateCcw className="size-4" /> Annuler</button>
+                  </div>
+                  {saved && <p className="flex items-center gap-1 text-xs font-semibold text-emerald-700"><Check className="size-3.5" /> Enregistré sur cet appareil</p>}
+                </>
+              ) : (
+                <div className="rounded-lg border border-dashed border-stone-300 p-4 text-center text-sm text-stone-500"><Eye className="mx-auto mb-2 size-5" /> Sélectionnez un texte, une carte ou un bloc sur la page.</div>
+              )}
+              <button type="button" onClick={() => { setEnabled(false); setDraft(null); selectedRef.current = null; }} className="w-full rounded-lg border border-stone-300 px-3 py-2 text-xs font-semibold text-stone-700">Terminer</button>
+            </div>
+          </div>
+        )}
+      </div>
+      {enabled && <div className="pointer-events-none fixed inset-0 z-[80] border-2 border-indigo-400/40" />}
+    </>
+  );
+}
