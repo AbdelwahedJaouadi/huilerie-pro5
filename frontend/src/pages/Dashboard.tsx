@@ -209,6 +209,8 @@ export default function Dashboard() {
               ["IMG_8922.jpg", ar ? "خط ملء قوارير الزيت" : "Ligne de remplissage des bouteilles"],
               ["IMG_8925.jpg", ar ? "تعبئة القوارير وإغلاقها" : "Remplissage et fermeture des bouteilles"],
               ["IMG_8927.jpg", ar ? "خط التغليف النهائي" : "Ligne de conditionnement final"],
+              ["D1.JPG", ar ? "التعبئة والتغليف — D1" : "Mise en bouteille et conditionnement — D1"],
+              ["D2.PNG", ar ? "التعبئة والتغليف — D2" : "Mise en bouteille et conditionnement — D2"],
             ],
           },
           {
