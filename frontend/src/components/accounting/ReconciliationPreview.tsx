@@ -3,6 +3,7 @@ import { AlertTriangle, CheckCircle2, ClipboardList, RefreshCw, ShieldAlert } fr
 import { apiGet } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { StatCard, type Tone } from "@/components/shared";
 
 type Candidate = {
   candidate_key: string;
@@ -57,11 +58,19 @@ const eligibilityText = (value: string, ar: boolean) => {
 const amountText = (row: Candidate) => row.amount == null ? "—" : `${row.amount} ${row.currency || ""}`.trim();
 
 function Metric({ title, value, detail, tone }: { title: string; value: number; detail: string; tone: "green" | "amber" | "red" | "slate" }) {
-  return <Card className={`reconciliation-metric-card reconciliation-metric-${tone} rounded-2xl border shadow-none`}><CardContent className="p-5">
-    <p className="text-sm font-medium opacity-80">{title}</p>
-    <p className="mt-1 text-2xl font-bold tabular-nums">{value}</p>
-    <p className="mt-1 text-xs opacity-75">{detail}</p>
-  </CardContent></Card>;
+  const cardTone: Record<typeof tone, Tone> = {
+    slate: "sky",
+    green: "emerald",
+    red: "rose",
+    amber: "gold",
+  };
+  const icon = {
+    slate: <ClipboardList />,
+    green: <CheckCircle2 />,
+    red: <ShieldAlert />,
+    amber: <AlertTriangle />,
+  }[tone];
+  return <StatCard tone={cardTone[tone]} label={title} value={value} sub={detail} icon={icon} />;
 }
 
 export default function ReconciliationPreview() {
