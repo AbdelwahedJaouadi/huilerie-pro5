@@ -680,7 +680,11 @@ body:has(.home-redesign) [data-testid="bottom-nav"] a svg { color:currentColor!i
 }
 
 
-/* Supplier statement: print only this report in the current tab. */
+/* Supplier statement: print only this report in the current tab, with an exact 5 mm page margin. */
+@page supplier-statement {
+  size: auto;
+  margin: 5mm;
+}
 @media print {
   body.supplier-statement-printing > * {
     visibility: hidden !important;
@@ -690,12 +694,13 @@ body:has(.home-redesign) [data-testid="bottom-nav"] a svg { color:currentColor!i
     visibility: visible !important;
   }
   body.supplier-statement-printing .supplier-statement-print {
+    page: supplier-statement;
     display: block !important;
     position: fixed !important;
     inset: 0 auto auto 0 !important;
     width: 100% !important;
     margin: 0 !important;
-    padding: 8mm !important;
+    padding: 0 !important;
     border: 0 !important;
     border-radius: 0 !important;
     box-shadow: none !important;
