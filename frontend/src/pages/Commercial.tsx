@@ -3509,7 +3509,7 @@ export default function Commercial({ embeddedStockView }: { embeddedStockView?: 
         .oil-purchase-statement-print th, .oil-purchase-statement-print td { padding: 5px !important; border: 1px solid #d6d3d1 !important; color: #111 !important; }
         .oil-purchase-statement-print tr { break-inside: avoid !important; }
         .oil-purchase-statement-print .rounded-lg { border: 1px solid #d6d3d1 !important; background: #f8fafc !important; }
-        @page { size: A4 portrait; margin: 10mm; }
+        @page { size: A4 portrait; margin: 5mm !important; }
       /* Print only the customer olive/oil purchase receipt. Avoid :has() so the
          receipt remains printable in browsers/print previews with limited selector support. */
       .oil-purchase-receipt-print,
