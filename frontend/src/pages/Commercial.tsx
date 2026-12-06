@@ -2018,6 +2018,68 @@ export default function Commercial({ embeddedStockView }: { embeddedStockView?: 
     void printWhenReady();
   };
 
+  const printSupplierStatement = () => {
+    const statement = document.querySelector<HTMLElement>(".supplier-statement-print");
+    if (!statement || !supplierStatement.data) {
+      window.alert(lang === "ar" ? "لا يوجد كشف حساب جاهز للطباعة." : "Aucun relevé fournisseur n’est prêt à être imprimé.");
+      return;
+    }
+
+    const printWindow = window.open("", "_blank");
+    if (!printWindow) {
+      window.alert(lang === "ar" ? "يرجى السماح بفتح النوافذ المنبثقة لإتمام الطباعة." : "Autorisez les fenêtres contextuelles pour imprimer le relevé.");
+      return;
+    }
+
+    // Print only the supplier statement in a self-contained document.
+    const clone = statement.cloneNode(true) as HTMLElement;
+    const sourceNodes = [statement, ...Array.from(statement.querySelectorAll<HTMLElement>("*"))];
+    const cloneNodes = [clone, ...Array.from(clone.querySelectorAll<HTMLElement>("*"))];
+    sourceNodes.forEach((sourceNode, index) => {
+      const targetNode = cloneNodes[index];
+      if (!targetNode) return;
+      const computed = window.getComputedStyle(sourceNode);
+      const inlineStyles = Array.from(computed)
+        .map((property) => `${property}:${computed.getPropertyValue(property)}`)
+        .join(";");
+      targetNode.setAttribute("style", inlineStyles);
+      targetNode.removeAttribute("class");
+    });
+
+    printWindow.document.open();
+    printWindow.document.write(`<!doctype html>
+      <html lang="${lang === "ar" ? "ar" : "fr"}">
+        <head>
+          <meta charset="utf-8" />
+          <meta name="viewport" content="width=device-width, initial-scale=1" />
+          <title>${lang === "ar" ? "كشف حساب المزوّد" : "Relevé de compte fournisseur"}</title>
+          <style>
+            @page { size: A4 portrait; margin: 8mm; }
+            html, body { margin: 0; padding: 0; background: #fff; color: #111; font-family: Arial, sans-serif; }
+            body { width: 100%; }
+            main { display: block; width: 100%; }
+            table { width: 100% !important; min-width: 0 !important; table-layout: fixed; border-collapse: collapse; }
+            th, td { border: 1px solid #d6d3d1 !important; padding: 5px !important; color: #111 !important; overflow-wrap: anywhere; }
+            tr { break-inside: avoid; }
+          </style>
+        </head>
+        <body><main></main></body>
+      </html>`);
+    printWindow.document.querySelector("main")?.appendChild(clone);
+    printWindow.document.close();
+
+    const printWhenReady = async () => {
+      try {
+        await printWindow.document.fonts.ready;
+      } catch {
+        // Continue even if a font cannot be loaded.
+      }
+      printWindow.focus();
+      printWindow.print();
+    };
+    void printWhenReady();
+  };
+
   return (
     <div className={`commercial-workspace mx-auto max-w-7xl space-y-6 ${embeddedStockView ? "commercial-embedded-stock" : ""}`} dir={lang === "ar" ? "rtl" : "ltr"}>
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -2583,11 +2645,11 @@ export default function Commercial({ embeddedStockView }: { embeddedStockView?: 
                 <StatCard tone="rose" label={lang === "ar" ? "الدين المتبقي للمزوّد" : "Dette restante"} value={money(supplierStatement.data?.outstanding_tnd ?? 0)} icon={<FileText />} />
               </div>
               <div className="no-print flex justify-end">
-                <Button type="button" variant="outline" onClick={() => window.print()} disabled={!supplierStatement.data}>
+                <Button type="button" variant="outline" onClick={printSupplierStatement} disabled={!supplierStatement.data}>
                   <Printer className="mr-2 size-4"/>{lang === "ar" ? "طباعة كشف حساب المزوّد PDF" : "Imprimer le relevé fournisseur PDF"}
                 </Button>
               </div>
-              <div className="print-sheet print-area rounded-2xl border border-stone-200 bg-white p-8 text-stone-900">
+              <div className="print-sheet print-area supplier-statement-print rounded-2xl border border-stone-200 bg-white p-8 text-stone-900">
                 <div className="mb-5 flex items-start justify-between border-b pb-4">
                   <div><div className="text-2xl font-bold">Oro Verde</div><div className="text-sm text-stone-500">{lang === "ar" ? "كشف حساب المزوّد" : "Relevé de compte fournisseur"}</div></div>
                   <div className="text-end"><div className="text-lg font-bold">{value(selectedSupplier.name)}</div><div className="text-sm">{value(selectedSupplier.phone)}</div><div className="text-xs text-stone-500">{new Date().toLocaleDateString(lang === "ar" ? "ar-TN" : "fr-FR")}</div></div>
