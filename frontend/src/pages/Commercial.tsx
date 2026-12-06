@@ -2613,7 +2613,7 @@ export default function Commercial({ embeddedStockView }: { embeddedStockView?: 
                 <StatCard tone="rose" label={lang === "ar" ? "الدين المتبقي للمزوّد" : "Dette restante"} value={money(supplierStatement.data?.outstanding_tnd ?? 0)} icon={<FileText />} />
               </div>
               <div className="no-print flex justify-end">
-                <Button type="button" variant="outline" onClick={printSupplierStatement} disabled={!supplierStatement.data}>
+                <Button type="button" variant="outline" className="border-emerald-600 bg-emerald-600 text-white hover:border-emerald-700 hover:bg-emerald-700 hover:text-white" onClick={printSupplierStatement} disabled={!supplierStatement.data}>
                   <Printer className="mr-2 size-4"/>{lang === "ar" ? "طباعة كشف حساب المزوّد PDF" : "Imprimer le relevé fournisseur PDF"}
                 </Button>
               </div>
