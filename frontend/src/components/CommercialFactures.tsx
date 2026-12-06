@@ -501,9 +501,10 @@ export default function CommercialFactures({ initialInvoiceId = "" }: { initialI
   #root *:has(.commercial-factures-print) { display: contents !important; margin: 0 !important; padding: 0 !important; }
   .commercial-factures-print { display: block !important; position: static !important; width: 100% !important; margin: 0 !important; padding: 0 !important; }
   ${mode === "invoices" ? `
-  body > *:not(.gs-invoice-print) { display: none !important; }
+  body:has(.gs-invoice-print) > *:not(.gs-invoice-print) { display: none !important; }
+  body:has(.gs-invoice-print) { margin: 0 !important; padding: 0 !important; }
   .gs-invoice-print, .gs-invoice-print * { visibility: visible !important; }
-  .gs-invoice-print { display: block !important; position: static !important; width: 100% !important; height: auto !important; min-height: 0 !important; max-width: none !important; margin: 0 !important; padding: 0 !important; background: white !important; border: 0 !important; color: #111 !important; }
+  .gs-invoice-print { display: block !important; position: fixed !important; top: 0 !important; left: 0 !important; right: 0 !important; width: 100% !important; height: auto !important; min-height: 0 !important; max-width: none !important; margin: 0 !important; padding: 0 !important; background: white !important; border: 0 !important; color: #111 !important; transform: none !important; }
   ` : `
   .commercial-factures-print *:has(.gs-account-print) { display: contents !important; }
   .commercial-factures-print *:not(:has(.gs-account-print)):not(.gs-account-print):not(.gs-account-print *) { display: none !important; }
