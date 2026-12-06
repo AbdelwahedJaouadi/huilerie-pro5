@@ -57,14 +57,7 @@ const eligibilityText = (value: string, ar: boolean) => {
 const amountText = (row: Candidate) => row.amount == null ? "—" : `${row.amount} ${row.currency || ""}`.trim();
 
 function Metric({ title, value, detail, tone }: { title: string; value: number; detail: string; tone: "green" | "amber" | "red" | "slate" }) {
-  // Use inline colors so the shared Card background utility cannot override them.
-  const styles = {
-    green: { backgroundColor: "#F0FDF4", color: "#14532D", borderColor: "#BBF7D0" },
-    amber: { backgroundColor: "#FEFCE8", color: "#713F12", borderColor: "#FDE68A" },
-    red: { backgroundColor: "#FFF1F2", color: "#881337", borderColor: "#FECDD3" },
-    slate: { backgroundColor: "#F0F9FF", color: "#0C4A6E", borderColor: "#BAE6FD" },
-  };
-  return <Card style={styles[tone]} className="rounded-2xl border shadow-none"><CardContent className="p-5">
+  return <Card className={`reconciliation-metric-card reconciliation-metric-${tone} rounded-2xl border shadow-none`}><CardContent className="p-5">
     <p className="text-sm font-medium opacity-80">{title}</p>
     <p className="mt-1 text-2xl font-bold tabular-nums">{value}</p>
     <p className="mt-1 text-xs opacity-75">{detail}</p>
