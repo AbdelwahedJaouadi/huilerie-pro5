@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, Edit3, Eye, RotateCcw, Save, X } from "lucide-react";
+import { apiGet, apiPut } from "@/lib/api";
 
 type EditRule = {
   backgroundColor?: string;
@@ -74,10 +75,30 @@ export default function VisualEditor() {
   const [rules, setRules] = useState<RuleMap>(() => readRules());
   const [draft, setDraft] = useState<Draft | null>(null);
   const [saved, setSaved] = useState(false);
+  const [remoteReady, setRemoteReady] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
   const selectedRef = useRef<HTMLElement | null>(null);
   const draftRef = useRef<Draft | null>(null);
   draftRef.current = draft;
   const key = useMemo(() => draft ? window.location.pathname + "::" + draft.selector : "", [draft]);
+
+  useEffect(() => {
+    let active = true;
+    apiGet<{ rules?: RuleMap; revision?: number }>("/visual-editor")
+      .then((data) => {
+        if (!active) return;
+        const remoteRules = data.rules && typeof data.rules === "object" ? data.rules : {};
+        setRules(remoteRules);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(remoteRules));
+        setRemoteReady(true);
+      })
+      .catch(() => {
+        if (!active) return;
+        setSaveError("Impossible de charger les réglages partagés. Vérifiez la connexion.");
+      });
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     applyAllRules(rules);
@@ -161,8 +182,8 @@ export default function VisualEditor() {
     return () => document.removeEventListener("click", onClick, true);
   }, [enabled, rules]);
 
-  const save = () => {
-    if (!draft) return;
+  const save = async () => {
+    if (!draft || !remoteReady || saving) return;
     const next = { ...rules, [key]: {
       backgroundColor: draft.backgroundColor,
       color: draft.color,
@@ -173,19 +194,39 @@ export default function VisualEditor() {
       display: draft.display,
       text: draft.text,
     } };
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-    setRules(next);
-    setSaved(true);
+    setSaving(true);
+    setSaveError("");
+    try {
+      await apiPut("/visual-editor", { rules: next });
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      setRules(next);
+      setSaved(true);
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : "Échec de l’enregistrement partagé.");
+      setSaved(false);
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const undo = () => {
+  const undo = async () => {
+    if (!remoteReady || saving) return;
     const next = { ...rules };
     delete next[key];
-    setRules(next);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-    selectedRef.current = null;
-    setDraft(null);
-    setSaved(false);
+    setSaving(true);
+    setSaveError("");
+    try {
+      await apiPut("/visual-editor", { rules: next });
+      setRules(next);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      selectedRef.current = null;
+      setDraft(null);
+      setSaved(false);
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : "Échec de l’annulation.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   const field = (label: string, value: string | number | undefined, onChange: (value: string) => void, type = "text") => (
@@ -209,7 +250,7 @@ export default function VisualEditor() {
               <button type="button" onClick={() => { setEnabled(false); setDraft(null); selectedRef.current = null; }} aria-label="Fermer"><X className="size-4" /></button>
             </div>
             <div className="space-y-3 p-4">
-              <p className="text-xs text-stone-600">Cliquez sur un élément pour le sélectionner, puis faites-le glisser pour le déplacer. Les changements sont visuels et ne modifient aucune opération ni donnée financière.</p>
+              <p className="text-xs text-stone-600">Cliquez sur un élément pour le sélectionner, puis faites-le glisser pour le déplacer. Les changements sont visuels, enregistrés sur le serveur et partagés entre appareils. Ils ne modifient aucune opération ni donnée financière.</p>
               {draft ? (
                 <>
                   <div className="rounded-lg bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-900">Élément : {draft.label}</div>
@@ -227,10 +268,12 @@ export default function VisualEditor() {
                     Masquer cet élément
                   </label>
                   <div className="flex gap-2">
-                    <button type="button" onClick={save} className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-emerald-700 px-3 py-2 text-sm font-bold text-white"><Save className="size-4" /> Enregistrer</button>
+                    <button type="button" disabled={!remoteReady || saving} onClick={save} className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-emerald-700 px-3 py-2 text-sm font-bold text-white disabled:opacity-50"><Save className="size-4" /> {saving ? "Enregistrement…" : "Enregistrer"}</button>
                     <button type="button" onClick={undo} className="flex items-center gap-1 rounded-lg border border-stone-300 px-3 py-2 text-sm font-semibold"><RotateCcw className="size-4" /> Annuler</button>
                   </div>
-                  {saved && <p className="flex items-center gap-1 text-xs font-semibold text-emerald-700"><Check className="size-3.5" /> Enregistré sur cet appareil</p>}
+                  {!remoteReady && !saveError && <p className="text-xs text-stone-500">Chargement des réglages partagés…</p>}
+                  {saved && <p className="flex items-center gap-1 text-xs font-semibold text-emerald-700"><Check className="size-3.5" /> Enregistré sur le serveur — visible sur les autres appareils</p>}
+                  {saveError && <p role="alert" className="text-xs font-semibold text-red-700">{saveError}</p>}
                 </>
               ) : (
                 <div className="rounded-lg border border-dashed border-stone-300 p-4 text-center text-sm text-stone-500"><Eye className="mx-auto mb-2 size-5" /> Sélectionnez un texte, une carte ou un bloc sur la page.</div>
