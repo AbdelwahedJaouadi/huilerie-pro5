@@ -42,6 +42,7 @@ import SeasonSwitcher from "@/components/SeasonSwitcher";
 import { cn } from "@/lib/utils";
 import { ThemeProvider, useTheme } from "@/lib/theme";
 import { endSession } from "@/lib/session";
+import VisualEditor from "@/components/VisualEditor";
 
 // Menu-only labels (page titles keep their own wording).
 const MENU_LABEL: Partial<Record<string, "menu_dashboard" | "menu_search" | "menu_sms">> = {
@@ -539,6 +540,7 @@ export default function AppShell() {
         </main>
       </div>
       <BottomNav isAdmin={isAdmin} revealEnabled={false} pendingLabCount={pendingLabLots.data} premium={location.pathname === "/" && dashboardPremium} />
+      {isAdmin && <VisualEditor />}
     </div>
     </ThemeProvider>
   );
