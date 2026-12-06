@@ -2201,7 +2201,7 @@ export default function Commercial({ embeddedStockView }: { embeddedStockView?: 
                 {oilPurchaseStatementCustomerId && oilPurchaseStatement.data && <Button type="button" size="sm" onClick={() => window.print()}><Printer className="mr-2 size-4" />{lang === "ar" ? "طباعة / PDF" : "Imprimer / PDF"}</Button>}
               </div>
             </div>
-            {oilPurchaseStatementCustomerId && oilPurchaseStatement.data && <div className="oil-purchase-statement-print space-y-3" dir={lang === "ar" ? "rtl" : "ltr"}>
+            {oilPurchaseStatementCustomerId && oilPurchaseStatement.data && <div className="oil-purchase-statement-print print-area space-y-3" dir={lang === "ar" ? "rtl" : "ltr"}>
               <header className="flex items-start justify-between gap-4 border-b border-stone-200 pb-4 text-stone-900">
                 <div className="flex min-w-0 items-start gap-3">
                   {oilPurchaseMill.data?.mill_logo && <img src={oilPurchaseMill.data.mill_logo} alt="Logo" className="max-h-16 max-w-24 object-contain" />}
