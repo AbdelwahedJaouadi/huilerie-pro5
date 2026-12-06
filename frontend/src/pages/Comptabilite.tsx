@@ -265,52 +265,48 @@ export default function Comptabilite() {
       <p className="w-full text-xs text-stone-500">{ar ? "تُطبّق الفترة على الجداول والمؤشرات المالية والمداخيل والمصاريف." : "La période s’applique aux tableaux, indicateurs, revenus et dépenses."}</p>
     </div>
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4 print:hidden">
-      <Card style={{ backgroundColor: "#fef08a", borderColor: "#facc15" }} className="sm:col-span-2 xl:col-span-2 border-yellow-300 bg-yellow-100 shadow-sm">
-        <CardHeader className="pb-2">
-          <CardTitle className="text-sm">{ar ? "مشتريات الزيتون ودفعات وديون المزوّدين" : "Achats, paiements et dettes fournisseurs"}</CardTitle>
-          <CardDescription>{ar ? "ملخص موحّد لمشتريات المزوّدين وتسديداتها والرصيد المتبقي" : "Synthèse des achats fournisseurs, des règlements et du solde restant dû"}</CardDescription>
-        </CardHeader>
-        <CardContent className="grid grid-cols-1 gap-3 pt-0 sm:grid-cols-3">
-          <div className="min-w-0 rounded-lg border border-amber-200/80 bg-white/80 p-3">
-            <div className="flex items-center gap-2 text-sm font-medium text-stone-700"><Package className="size-4 text-amber-700" />{ar ? "مشتريات الزيتون من المزوّدين" : "Achats d’olives fournisseurs"}</div>
-            <div className="mt-2 text-xl font-bold tabular-nums text-stone-950">{fmt(calculated.stockPurchases)}</div>
-            <p className="mt-1 text-xs text-stone-500">{ar ? "إجمالي المشتريات المصادق عليها · GS" : "Montant total des achats approuvés · GS"}</p>
+      <div className="sm:col-span-2 xl:col-span-2">
+        <StatCard tone="gold" label={ar ? "مشتريات الزيتون ودفعات وديون المزوّدين" : "Achats, paiements et dettes fournisseurs"} icon={<Package />}>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="min-w-0 rounded-xl border border-amber-200/80 bg-white/75 p-3">
+              <div className="flex items-center gap-2 text-sm font-medium opacity-85"><Package className="size-4" />{ar ? "مشتريات الزيتون من المزوّدين" : "Achats d’olives fournisseurs"}</div>
+              <div className="mt-2 text-xl font-bold tabular-nums">{fmt(calculated.stockPurchases)}</div>
+              <p className="mt-1 text-xs opacity-75">{ar ? "إجمالي المشتريات المصادق عليها · GS" : "Montant total des achats approuvés · GS"}</p>
+            </div>
+            <div className="min-w-0 rounded-xl border border-rose-200/80 bg-white/75 p-3">
+              <div className="flex items-center gap-2 text-sm font-medium opacity-85"><Wallet className="size-4" />{ar ? "دفعات المزوّدين" : "Paiements fournisseurs"}</div>
+              <div className="mt-2 text-xl font-bold tabular-nums">{fmt(calculated.supplierPaid)}</div>
+              <p className="mt-1 text-xs opacity-75">{ar ? "المبالغ المدفوعة فعلياً للمزوّدين" : "Sommes réellement réglées aux fournisseurs"}</p>
+            </div>
+            <div className="min-w-0 rounded-xl border border-orange-200/80 bg-white/75 p-3">
+              <div className="flex items-center gap-2 text-sm font-medium opacity-85"><AlertTriangle className="size-4" />{ar ? "ديون المزوّدين" : "Dettes fournisseurs"}</div>
+              <div className="mt-2 text-xl font-bold tabular-nums">{fmt(calculated.supplierOutstanding)}</div>
+              <p className="mt-1 text-xs opacity-75">{ar ? "الرصيد المتبقي للدفع للمزوّدين" : "Solde restant à payer aux fournisseurs"}</p>
+            </div>
           </div>
-          <div className="min-w-0 rounded-lg border border-rose-200/80 bg-white/80 p-3">
-            <div className="flex items-center gap-2 text-sm font-medium text-stone-700"><Wallet className="size-4 text-rose-700" />{ar ? "دفعات المزوّدين" : "Paiements fournisseurs"}</div>
-            <div className="mt-2 text-xl font-bold tabular-nums text-stone-950">{fmt(calculated.supplierPaid)}</div>
-            <p className="mt-1 text-xs text-stone-500">{ar ? "المبالغ المدفوعة فعلياً للمزوّدين" : "Sommes réellement réglées aux fournisseurs"}</p>
+        </StatCard>
+      </div>
+      <div className="sm:col-span-2 xl:col-span-2">
+        <StatCard tone="orange" label={ar ? "مشتريات ودفعات الحرفاء" : "Achats et paiements clients"} icon={<Wallet />}>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="min-w-0 rounded-xl border border-amber-200/80 bg-white/75 p-3">
+              <div className="flex items-center gap-2 text-sm font-medium opacity-85"><Package className="size-4" />{ar ? "شراء الزيت من الحرفاء" : "Achats d’huile aux clients"}</div>
+              <div className="mt-2 text-xl font-bold tabular-nums">{fmt(calculated.customerOilPurchaseTotal)}</div>
+              <p className="mt-1 text-xs opacity-75">{ar ? "سندات BAH · إجمالي مشتريات الزيت" : "Bons BAH · montant total des achats d’huile"}</p>
+            </div>
+            <div className="min-w-0 rounded-xl border border-orange-200/80 bg-white/75 p-3">
+              <div className="flex items-center gap-2 text-sm font-medium opacity-85"><Package className="size-4" />{ar ? "شراء الزيتون من الحرفاء" : "Achats d’olives aux clients"}</div>
+              <div className="mt-2 text-xl font-bold tabular-nums">{fmt(calculated.customerOlivePurchaseTotal)}</div>
+              <p className="mt-1 text-xs opacity-75">{ar ? "سندات BAH · إجمالي مشتريات الزيتون" : "Bons BAH · montant total des achats d’olives"}</p>
+            </div>
+            <div className="min-w-0 rounded-xl border border-rose-200/80 bg-white/75 p-3">
+              <div className="flex items-center gap-2 text-sm font-medium opacity-85"><Wallet className="size-4" />{ar ? "دفعات مشتريات الحرفاء" : "Paiements achats clients"}</div>
+              <div className="mt-2 text-xl font-bold tabular-nums">{fmt(calculated.olivePaid + calculated.oilPaid)}</div>
+              <p className="mt-1 text-xs opacity-75">{ar ? "دفعات RPA مقابل الزيت والزيتون" : "Paiements RPA pour huile et olives"}</p>
+            </div>
           </div>
-          <div className="min-w-0 rounded-lg border border-orange-200/80 bg-white/80 p-3">
-            <div className="flex items-center gap-2 text-sm font-medium text-stone-700"><AlertTriangle className="size-4 text-orange-700" />{ar ? "ديون المزوّدين" : "Dettes fournisseurs"}</div>
-            <div className="mt-2 text-xl font-bold tabular-nums text-stone-950">{fmt(calculated.supplierOutstanding)}</div>
-            <p className="mt-1 text-xs text-stone-500">{ar ? "الرصيد المتبقي للدفع للمزوّدين" : "Solde restant à payer aux fournisseurs"}</p>
-          </div>
-        </CardContent>
-      </Card>
-      <Card style={{ backgroundColor: "#ffedd5", borderColor: "#fdba74" }} className="sm:col-span-2 xl:col-span-2 border-orange-300 bg-orange-100 shadow-sm">
-        <CardHeader className="pb-2">
-          <CardTitle className="text-sm">{ar ? "مشتريات ودفعات الحرفاء" : "Achats et paiements clients"}</CardTitle>
-          <CardDescription>{ar ? "ملخص موحّد لمشتريات الزيت والزيتون والدفعات المسددة للحرفاء" : "Synthèse regroupée des achats d’huile, d’olives et des paiements effectués aux clients"}</CardDescription>
-        </CardHeader>
-        <CardContent className="grid grid-cols-1 gap-3 pt-0 sm:grid-cols-3">
-          <div className="min-w-0 rounded-lg border border-amber-200/80 bg-white/80 p-3">
-            <div className="flex items-center gap-2 text-sm font-medium text-stone-700"><Package className="size-4 text-amber-700" />{ar ? "شراء الزيت من الحرفاء" : "Achats d’huile aux clients"}</div>
-            <div className="mt-2 text-xl font-bold tabular-nums text-stone-950">{fmt(calculated.customerOilPurchaseTotal)}</div>
-            <p className="mt-1 text-xs text-stone-500">{ar ? "سندات BAH · إجمالي مشتريات الزيت" : "Bons BAH · montant total des achats d’huile"}</p>
-          </div>
-          <div className="min-w-0 rounded-lg border border-orange-200/80 bg-white/80 p-3">
-            <div className="flex items-center gap-2 text-sm font-medium text-stone-700"><Package className="size-4 text-orange-700" />{ar ? "شراء الزيتون من الحرفاء" : "Achats d’olives aux clients"}</div>
-            <div className="mt-2 text-xl font-bold tabular-nums text-stone-950">{fmt(calculated.customerOlivePurchaseTotal)}</div>
-            <p className="mt-1 text-xs text-stone-500">{ar ? "سندات BAH · إجمالي مشتريات الزيتون" : "Bons BAH · montant total des achats d’olives"}</p>
-          </div>
-          <div className="min-w-0 rounded-lg border border-rose-200/80 bg-white/80 p-3">
-            <div className="flex items-center gap-2 text-sm font-medium text-stone-700"><Wallet className="size-4 text-rose-700" />{ar ? "دفعات مشتريات الحرفاء" : "Paiements achats clients"}</div>
-            <div className="mt-2 text-xl font-bold tabular-nums text-stone-950">{fmt(calculated.olivePaid + calculated.oilPaid)}</div>
-            <p className="mt-1 text-xs text-stone-500">{ar ? "دفعات RPA مقابل الزيت والزيتون" : "Paiements RPA pour huile et olives"}</p>
-          </div>
-        </CardContent>
-      </Card>
+        </StatCard>
+      </div>
       <Metric title={ar ? "مبيعات الزيت GS" : "Ventes d’huile GS"} value={fmt(calculated.salesRevenue)} detail={ar ? "المبالغ المقبوضة فعلياً من المبيعات · الموسم الحالي" : "Montants réellement encaissés sur les ventes · saison active"} icon={TrendingUp} tone="sky" />
       <Metric title={ar ? "مداخيل الخدمات" : "Revenus de prestation"} value={fmt(calculated.serviceRevenue)} detail={ar ? "المبالغ المقبوضة فعلياً مقابل الخدمات · الموسم الحالي" : "Montants réellement encaissés sur les prestations · saison active"} icon={TrendingUp} tone="olive" />
       <Metric title={ar ? "مقبوضات الحرفاء" : "Encaissements clients"} value={fmt(calculated.serviceCollected + calculated.gsCollected)} detail={ar ? "الدفعات المستلمة على الفواتير · الموسم الحالي" : "Règlements cumulés sur factures · saison active"} icon={Wallet} tone="violet" />
