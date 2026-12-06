@@ -176,31 +176,6 @@ export default function Factures() {
   return <div className="min-h-full rounded-2xl bg-blue-50 p-2 sm:p-4">
     <div className="no-print"><PageHeader title={t("factures")} sub={t("invoice_sub")} accent="bg-emerald-600"/></div>
     {admin && <ClientAccounts />}
-    {admin && <section className="no-print mb-5 rounded-2xl border border-emerald-200 bg-white p-4 shadow-sm">
-      <h2 className="mb-3 text-lg font-bold text-emerald-900">{lang==="ar"?"إنشاء فاتورة جديدة":"Créer une facture"}</h2>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="space-y-1 lg:col-span-2"><Label>{lang==="ar"?"الحمولة المنتهية":"Chargement terminé"}</Label>
-          <Select value={loadId} onValueChange={setLoadId}><SelectTrigger><SelectValue placeholder={lang==="ar"?"اختر الحمولة":"Choisir un chargement"}/></SelectTrigger><SelectContent>
-            {loads.map(l=><SelectItem key={l.id} value={l.id}>{l.code} — {l.client_name} · {fmtNum(l.oil_kg)} {t("liter")}</SelectItem>)}
-          </SelectContent></Select>
-          {currentLoad&&<p className="text-xs text-stone-500">{currentLoad.client_name} · {currentLoad.phone||"—"}</p>}
-        </div>
-        <div className="space-y-1"><Label>{lang==="ar"?"المبلغ المدفوع عند الإنشاء":"Montant reçu à la création"}</Label><Input value={paid} inputMode="decimal" onChange={e=>setPaid(e.target.value)} onBlur={()=>setPaid(formatTariffPrice(paid))}/></div>
-        {parseTariffPrice(paid)>0&&<>
-          <div className="space-y-1"><Label>{lang==="ar"?"طريقة الدفع":"Mode de paiement"}</Label><Select value={paymentMethod} onValueChange={(v:any)=>{setPaymentMethod(v);setTreasuryAccountId("");}}><SelectTrigger><SelectValue/></SelectTrigger><SelectContent><SelectItem value="CASH">{lang==="ar"?"نقداً":"Espèces"}</SelectItem><SelectItem value="BANK_TRANSFER">{lang==="ar"?"تحويل بنكي":"Virement bancaire"}</SelectItem><SelectItem value="CHEQUE">{lang==="ar"?"شيك":"Chèque"}</SelectItem></SelectContent></Select></div>
-          <div className="space-y-1"><Label>{lang==="ar"?"حساب الخزينة":"Compte de trésorerie"}</Label><Select value={treasuryAccountId} onValueChange={setTreasuryAccountId}><SelectTrigger><SelectValue placeholder={lang==="ar"?"اختر الحساب":"Choisir un compte"}>{treasuryAccountId ? (selectedTreasuryAccount ? treasuryAccountLabel(selectedTreasuryAccount, lang) : (lang==="ar"?"حساب خزينة غير متاح":"Compte de trésorerie indisponible")) : undefined}</SelectValue></SelectTrigger><SelectContent>{treasuryAccountOptions.map(a=><SelectItem key={a.id} value={a.id}>{treasuryAccountLabel(a, lang)}{!suitableAccounts.some(s=>s.id===a.id) ? (lang==="ar"?" — غير متوافق مع طريقة الدفع":" — non compatible avec le mode choisi") : ""}</SelectItem>)}{treasuryAccountId&&!selectedTreasuryAccount&&<SelectItem value={treasuryAccountId}>{lang==="ar"?"حساب غير موجود — اختر حساباً آخر":"Compte introuvable — choisissez un autre compte"}</SelectItem>}</SelectContent></Select>
-            {treasuryAccounts.length===0&&!treasury.isLoading&&!treasury.isError&&<p className="text-xs text-amber-700">{lang==="ar"?"لا توجد حسابات مهيأة؛ ستسجل الدفعة كغير مخصصة للخزينة.":"Aucun compte configuré : le paiement sera enregistré comme non affecté."}</p>}
-            {treasuryAccounts.length>0&&suitableAccounts.length===0&&<p className="text-xs text-rose-700">{lang==="ar"?"لا يوجد حساب نشط ومتوافق مع طريقة الدفع.":"Aucun compte actif compatible avec ce mode."}</p>}
-          </div>
-          {paymentMethod!=="CASH"&&<div className="space-y-1"><Label>{lang==="ar"?"مرجع التحويل / رقم الشيك":"Référence du virement / numéro du chèque"}</Label><Input value={paymentReference} onChange={e=>setPaymentReference(e.target.value)} placeholder={lang==="ar"?"مرجع إلزامي":"Référence obligatoire"}/></div>}
-        </>}
-      </div>
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs text-stone-500">{lang==="ar"?"يمكن إنشاء الفاتورة دون دفعة أولى. عند تسجيل دفعة، يجب تحديد طريقة الدفع.":"La facture peut être créée sans acompte. Toute somme reçue doit avoir un mode de paiement explicite."}</p>
-        <Button disabled={!loadId||!validAmount(paid)||create.isPending||(parseTariffPrice(paid)>0&&(treasury.isLoading||treasury.isError||(treasuryAccounts.length>0&&(!treasuryAccountId||!suitableAccounts.some(a=>a.id===treasuryAccountId)))||(paymentMethod!=="CASH"&&!paymentReference.trim())))} onClick={()=>create.mutate()} className="bg-emerald-700 hover:bg-emerald-800"><Plus className="mr-2 size-4"/>{create.isPending?(lang==="ar"?"جارٍ الإنشاء…":"Création…"):(lang==="ar"?"إنشاء الفاتورة":"Créer la facture")}</Button>
-      </div>
-      {eligible.isError&&<p className="mt-2 text-sm text-rose-700">{lang==="ar"?"تعذر تحميل الحمولات المؤهلة للفوترة.":"Impossible de charger les chargements facturables."}</p>}
-    </section>}
     <div className="no-print mb-5 flex justify-start rounded-2xl border bg-white p-4">
       <div className="w-full max-w-sm space-y-2">
         <Label>{t("invoice_status")}</Label>
