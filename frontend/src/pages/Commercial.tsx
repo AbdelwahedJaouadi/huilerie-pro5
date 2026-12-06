@@ -3439,8 +3439,12 @@ export default function Commercial({ embeddedStockView }: { embeddedStockView?: 
       .oil-purchase-receipt-print * { visibility: visible !important; }
       .oil-purchase-receipt-print { display: block !important; position: absolute !important; inset: 0 !important; width: 100% !important; margin: 0 !important; padding: 8mm !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; background: #fff !important; color: #111 !important; }
       .oil-purchase-receipt-print .no-print { display: none !important; }
-      .oil-purchase-statement-print,
-      .oil-purchase-statement-print * { visibility: hidden !important; }
+      /* Hide the customer statement only while a purchase receipt is being printed.
+         Otherwise this rule overrides the statement's own print visibility and creates a blank page. */
+      body:has(.oil-purchase-receipt-print) .oil-purchase-statement-print,
+      body:has(.oil-purchase-receipt-print) .oil-purchase-statement-print * { visibility: hidden !important; }
+      body:has(.supplier-olive-qr-label-print) .oil-purchase-statement-print,
+      body:has(.supplier-olive-qr-label-print) .oil-purchase-statement-print * { visibility: hidden !important; }
       }
          @page supplier-olive-qr-label { size: 50mm 50mm; margin: 0; }
          .supplier-olive-qr-label-print { display: none; }
