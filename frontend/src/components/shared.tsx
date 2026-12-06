@@ -64,8 +64,8 @@ const TONES = {
 export type Tone = keyof typeof TONES;
 
 export function StatCard({
-  tone, label, value, unit, icon, testId, sub,
-}: { tone: Tone; label: string; value: ReactNode; unit?: string; icon: ReactNode; testId?: string; sub?: ReactNode }) {
+  tone, label, value, unit, icon, testId, sub, children,
+}: { tone: Tone; label: string; value?: ReactNode; unit?: string; icon: ReactNode; testId?: string; sub?: ReactNode; children?: ReactNode }) {
   return (
     <div
       data-testid={testId}
@@ -78,11 +78,13 @@ export function StatCard({
         <div className="text-xs font-semibold uppercase tracking-wider opacity-80">{label}</div>
         <div className="ico grid size-9 shrink-0 place-items-center rounded-xl text-white [&_svg]:size-4">{icon}</div>
       </div>
-      <div className="mt-3 flex items-baseline gap-1.5">
-        <span className="font-heading text-3xl font-bold tracking-tight" dir="ltr">{value}</span>
-        {unit && <span className="text-sm font-medium opacity-70">{unit}</span>}
-      </div>
-      {sub && <div className="mt-1 text-xs opacity-75">{sub}</div>}
+      {children ? <div className="mt-3">{children}</div> : <>
+        <div className="mt-3 flex items-baseline gap-1.5">
+          <span className="font-heading text-3xl font-bold tracking-tight" dir="ltr">{value}</span>
+          {unit && <span className="text-sm font-medium opacity-70">{unit}</span>}
+        </div>
+        {sub && <div className="mt-1 text-xs opacity-75">{sub}</div>}
+      </>}
     </div>
   );
 }
