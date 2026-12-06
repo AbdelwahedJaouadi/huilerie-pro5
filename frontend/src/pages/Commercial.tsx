@@ -2050,14 +2050,20 @@ export default function Commercial({ embeddedStockView }: { embeddedStockView?: 
 
   return (
     <div className={`commercial-workspace mx-auto max-w-7xl space-y-6 ${embeddedStockView ? "commercial-embedded-stock" : ""}`} dir={lang === "ar" ? "rtl" : "ltr"}>
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="font-heading text-3xl font-bold tracking-tight text-stone-900 md:text-4xl">{tab === "overview" ? l.title : tab === "procurement" && procurementView === "purchases" ? (lang === "ar" ? "شراء الزيتون من المزوّدين" : "Achat d’olives auprès des fournisseurs") : tab === "procurement" && procurementView === "customer-purchases" ? (lang === "ar" ? "شراء الزيتون من الحرفاء" : "Achat d’olives auprès des Clients") : tab === "procurement" && procurementView === "supplier-oil-purchases" ? (lang === "ar" ? "شراء زيت من المزوّدين" : "Achat d’huile auprès des fournisseurs") : (tabs.find((item) => item.id === tab)?.label ?? l.title)}</h1>
-          {tab === "overview" && <p className="mt-2 max-w-3xl text-sm text-stone-500 md:text-base">{l.subtitle}</p>}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-4">
+          <div className="shrink-0">
+            <h1 className="font-heading text-3xl font-bold tracking-tight text-stone-900 md:text-4xl">{tab === "overview" ? l.title : tab === "procurement" && procurementView === "purchases" ? (lang === "ar" ? "شراء الزيتون من المزوّدين" : "Achat d’olives auprès des fournisseurs") : tab === "procurement" && procurementView === "customer-purchases" ? (lang === "ar" ? "شراء الزيتون من الحرفاء" : "Achat d’olives auprès des Clients") : tab === "procurement" && procurementView === "supplier-oil-purchases" ? (lang === "ar" ? "شراء زيت من المزوّدين" : "Achat d’huile auprès des fournisseurs") : (tabs.find((item) => item.id === tab)?.label ?? l.title)}</h1>
+            {tab === "overview" && <p className="mt-2 max-w-3xl text-sm text-stone-500 md:text-base">{l.subtitle}</p>}
+          </div>
+          {tab === "procurement" && procurementView === "suppliers" && <div className="grid min-w-[min(100%,560px)] flex-1 grid-cols-2 gap-2 sm:grid-cols-4">
+            <StatCard tone="sky" label={lang === "ar" ? "عدد المزوّدين" : "Fournisseurs"} value={supplierRows.length} icon={<UserRound />} />
+            <StatCard tone="violet" label={lang === "ar" ? "عدد عمليات الشراء" : "Opérations d’achat"} value={allSupplierPurchaseCount} icon={<ShoppingCart />} />
+            <StatCard tone="emerald" label={lang === "ar" ? "إجمالي الزيتون (kg)" : "Olives achetées (kg)"} value={number(allSupplierPurchaseKg)} unit="kg" icon={<Sprout />} />
+            <StatCard tone="gold" label={lang === "ar" ? "القيمة الإجمالية" : "Valeur totale"} value={money(allSupplierPurchaseAmount)} icon={<Wallet />} />
+          </div>}
         </div>
         <div className="flex items-center gap-2">
-          
-
         </div>
       </div>
 
@@ -2681,12 +2687,7 @@ export default function Commercial({ embeddedStockView }: { embeddedStockView?: 
             </div>}
           </div>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <StatCard tone="sky" label={lang === "ar" ? "عدد المزوّدين" : "Fournisseurs"} value={supplierRows.length} icon={<UserRound />} />
-          <StatCard tone="violet" label={lang === "ar" ? "عدد عمليات الشراء" : "Opérations d’achat"} value={allSupplierPurchaseCount} icon={<ShoppingCart />} />
-          <StatCard tone="emerald" label={lang === "ar" ? "إجمالي الزيتون (kg)" : "Olives achetées (kg)"} value={number(allSupplierPurchaseKg)} unit="kg" icon={<Sprout />} />
-          <StatCard tone="gold" label={lang === "ar" ? "القيمة الإجمالية" : "Valeur totale"} value={money(allSupplierPurchaseAmount)} icon={<Wallet />} />
-        </div>
+
       </div>}
 
       {tab === "stock" && stockView === "chargement" && (!embeddedStockView || embeddedStockView === "chargement") && <div data-embedded-stock-section className="space-y-4">
