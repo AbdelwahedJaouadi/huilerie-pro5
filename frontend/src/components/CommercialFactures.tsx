@@ -314,7 +314,7 @@ export default function CommercialFactures({ initialInvoiceId = "" }: { initialI
       <StatCard tone="rose" label={labels.outstanding} value={money(totalOutstanding)} icon={<FileText />} />
     </div>}
     {mode === "statement" && !buyerId && <p className="rounded-xl border p-6 text-center text-muted-foreground">{labels.noBuyer}</p>}
-    {mode === "statement" && buyerId && <Card className="border-emerald-300 bg-emerald-50 shadow-sm">
+    {mode === "statement" && buyerId && <Card className="print-area border-emerald-300 bg-emerald-50 shadow-sm">
       <CardHeader className="border-b border-emerald-100 bg-emerald-50/60"><CardTitle className="text-emerald-950">{labels.statement} — {selectedBuyer?.name}</CardTitle><CardDescription>{labels.note}</CardDescription></CardHeader>
       <CardContent>
         {buyerSummary.data && <div className="mb-4 grid gap-3 sm:grid-cols-3"><div className="rounded-lg border border-indigo-300 bg-indigo-100 p-3"><div className="text-xs font-semibold text-indigo-800">{labels.gross}</div><strong className="text-lg text-indigo-950">{money(buyerSummary.data.summary?.gross_invoiced_amount_dt)}</strong></div><div className="rounded-lg border border-emerald-300 bg-emerald-100 p-3"><div className="text-xs font-semibold text-emerald-800">{labels.paid}</div><strong className="text-lg text-emerald-950">{money(buyerSummary.data.summary?.settled_amount_dt)}</strong></div><div className="rounded-lg border border-rose-300 bg-rose-100 p-3"><div className="text-xs font-semibold text-rose-800">{labels.outstanding}</div><strong className="text-lg text-rose-950">{money(buyerSummary.data.summary?.outstanding_amount_dt)}</strong></div></div>}
