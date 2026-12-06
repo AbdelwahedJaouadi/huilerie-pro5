@@ -2020,18 +2020,32 @@ export default function Commercial({ embeddedStockView }: { embeddedStockView?: 
 
   const printSupplierStatement = () => {
     const statement = document.querySelector<HTMLElement>(".supplier-statement-print");
-    if (!statement || !supplierStatement.data) {
+    if (!statement || !supplierStatement.data || !statement.parentElement) {
       window.alert(lang === "ar" ? "لا يوجد كشف حساب جاهز للطباعة." : "Aucun relevé fournisseur n’est prêt à être imprimé.");
       return;
     }
 
-    // Print in the current tab; CSS isolates this statement from the rest of the app.
-    const cleanup = () => document.body.classList.remove("supplier-statement-printing");
+    // Move the report to the document root temporarily so hidden application layout
+    // cannot reserve space and vertically center the report in the print page.
+    const originalParent = statement.parentElement;
+    const originalNextSibling = statement.nextSibling;
+    const restore = () => {
+      document.body.classList.remove("supplier-statement-printing");
+      if (statement.parentElement === document.body) {
+        if (originalNextSibling?.parentNode === originalParent) {
+          originalParent.insertBefore(statement, originalNextSibling);
+        } else {
+          originalParent.appendChild(statement);
+        }
+      }
+    };
+
     document.body.classList.add("supplier-statement-printing");
-    window.addEventListener("afterprint", cleanup, { once: true });
+    document.body.appendChild(statement);
+    window.addEventListener("afterprint", restore, { once: true });
     window.print();
-    // Some browsers do not dispatch afterprint reliably when the dialog is cancelled.
-    cleanup();
+    // print() normally returns after the native dialog closes; restore is idempotent.
+    restore();
   };
 
   return (
