@@ -75,6 +75,8 @@ export default function VisualEditor() {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [saved, setSaved] = useState(false);
   const selectedRef = useRef<HTMLElement | null>(null);
+  const draftRef = useRef<Draft | null>(null);
+  draftRef.current = draft;
   const key = useMemo(() => draft ? window.location.pathname + "::" + draft.selector : "", [draft]);
 
   useEffect(() => {
@@ -102,7 +104,7 @@ export default function VisualEditor() {
       const selected = selectedRef.current;
       if (!(target instanceof HTMLElement) || target.closest("[data-visual-editor]") || !selected) return;
       if (target !== selected && !selected.contains(target)) return;
-      drag = { x: event.clientX, y: event.clientY, originX: draft?.translateX || 0, originY: draft?.translateY || 0 };
+      drag = { x: event.clientX, y: event.clientY, originX: draftRef.current?.translateX || 0, originY: draftRef.current?.translateY || 0 };
       event.preventDefault();
     };
     const onPointerMove = (event: PointerEvent) => {
@@ -126,7 +128,7 @@ export default function VisualEditor() {
       document.removeEventListener("pointermove", onPointerMove, true);
       document.removeEventListener("pointerup", onPointerUp, true);
     };
-  }, [enabled, draft?.translateX, draft?.translateY]);
+  }, [enabled]);
 
   useEffect(() => {
     if (!enabled) return;
