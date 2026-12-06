@@ -395,7 +395,7 @@ export default function CommercialFactures({ initialInvoiceId = "" }: { initialI
         </article>, document.body)}
       </CardContent>
     </Card>}
-    {mode !== "invoices" && <article dir={ar ? "rtl" : "ltr"} className={`gs-account-print print-area hidden mx-auto max-w-5xl border border-stone-200 bg-white p-8 text-stone-900 ${mode === "statement" ? "gs-account-print-statement" : "gs-account-print-global"}`}>
+    {mode !== "invoices" && createPortal(<article dir={ar ? "rtl" : "ltr"} className={`gs-account-print hidden mx-auto max-w-5xl border border-stone-200 bg-white p-8 text-stone-900 ${mode === "statement" ? "gs-account-print-statement" : "gs-account-print-global"}`}>
       <header dir="ltr" className="mb-6 flex items-start justify-between gap-5 border-b border-stone-300 pb-5">
         <div className="flex min-w-0 items-start gap-3">
           {mill?.mill_logo ? <img src={mill.mill_logo} alt="Logo" className="max-h-20 max-w-28 object-contain"/> : null}
@@ -470,7 +470,7 @@ export default function CommercialFactures({ initialInvoiceId = "" }: { initialI
         <p className="mt-3 text-xs text-stone-500">{labels.note}</p>
       </>}
       <footer className="mt-12 border-t border-stone-300 pt-4 text-center text-xs text-stone-500">{ar ? "مع الشكر على ثقتكم." : "Merci pour votre confiance."}</footer>
-    </article>}
+    </article>, document.body)}
     {editingInvoice && <div className="no-print fixed inset-0 z-[60] grid place-items-center bg-black/50 p-4"><div className="flex max-h-[85vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl bg-background p-4 shadow-2xl">
       <div className="mb-3 flex items-center justify-between gap-3"><h2 className="text-lg font-bold">{labels.editInvoice} · {editingInvoice.document_number}</h2><Button size="icon" variant="ghost" onClick={()=>setEditingInvoiceId("")}><X className="size-4"/></Button></div>
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto">
@@ -495,7 +495,7 @@ export default function CommercialFactures({ initialInvoiceId = "" }: { initialI
       </div>
       <div className="mt-4 flex justify-end gap-2 border-t pt-3"><Button variant="outline" onClick={()=>setEditingInvoiceId("")}>{labels.cancel}</Button><Button disabled={addPayment.isPending || !paymentAmount.trim() || !paymentDate || editingInvoice.version == null || treasuryAccountsQuery.isPending || treasuryAccountsQuery.isError || (treasuryDirectoryConfigured && !paymentTreasuryAccountId)} onClick={()=>addPayment.mutate()}><Save className="mr-2 size-4"/>{addPayment.isPending ? (ar ? "جار الحفظ…" : "Enregistrement…") : labels.save}</Button></div>
     </div></div>}
-    <style>{`.gs-invoice-print { display: none; } @page { size: A4 portrait; margin: 5mm !important; margin-top: 5mm !important; margin-right: 5mm !important; margin-bottom: 5mm !important; margin-left: 5mm !important; } @page :first { size: A4 portrait; margin: 5mm !important; margin-top: 5mm !important; margin-right: 5mm !important; margin-bottom: 5mm !important; margin-left: 5mm !important; } @page gs-account-report { size: A4 portrait; margin: 5mm !important; margin-top: 5mm !important; margin-right: 5mm !important; margin-bottom: 5mm !important; margin-left: 5mm !important; } @media print {
+    <style>{`.gs-invoice-print { display: none; } @page { size: A4 portrait; margin: 5mm !important; margin-top: 5mm !important; margin-right: 5mm !important; margin-bottom: 5mm !important; margin-left: 5mm !important; } @page :first { size: A4 portrait; margin: 5mm !important; margin-top: 5mm !important; margin-right: 5mm !important; margin-bottom: 5mm !important; margin-left: 5mm !important; } @media print {
   html, body, #root { display: block !important; height: auto !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; overflow: visible !important; }\n  .gs-invoice-print, .gs-account-print { box-sizing: border-box !important; margin-block-start: 0 !important; padding-block-start: 0 !important; transform: none !important; }\n  .gs-invoice-print > :first-child, .gs-account-print > :first-child { margin-block-start: 0 !important; }
   html, body, #root { display: block !important; align-items: initial !important; justify-content: initial !important; }
   #root *:has(.commercial-factures-print) { display: contents !important; margin: 0 !important; padding: 0 !important; }
@@ -506,10 +506,10 @@ export default function CommercialFactures({ initialInvoiceId = "" }: { initialI
   .gs-invoice-print, .gs-invoice-print * { visibility: visible !important; }
   .gs-invoice-print { display: block !important; position: absolute !important; top: 0 !important; left: 0 !important; right: 0 !important; width: 100% !important; height: auto !important; min-height: 0 !important; max-height: 286mm !important; max-width: none !important; margin: 0 !important; padding: 0 !important; overflow: hidden !important; background: white !important; border: 0 !important; color: #111 !important; transform: none !important; break-inside: auto !important; page-break-inside: auto !important; break-after: auto !important; page-break-after: auto !important; }
   ` : `
-  .commercial-factures-print *:has(.gs-account-print) { display: contents !important; }
-  .commercial-factures-print *:not(:has(.gs-account-print)):not(.gs-account-print):not(.gs-account-print *) { display: none !important; }
+  body:has(.gs-account-print) > *:not(.gs-account-print) { display: none !important; }
+  html:has(.gs-account-print), body:has(.gs-account-print) { display: block !important; height: auto !important; min-height: 0 !important; max-height: none !important; margin: 0 !important; padding: 0 !important; overflow: visible !important; }
   .gs-account-print, .gs-account-print * { visibility: visible !important; }
-   .gs-account-print { page: gs-account-report !important; box-sizing: border-box !important; display: block !important; position: static !important; inset: auto !important; top: 0 !important; align-self: flex-start !important; vertical-align: top !important; transform: none !important; width: 100% !important; height: auto !important; min-height: 0 !important; max-width: none !important; margin: 0 !important; padding: 0 !important; background: white !important; border: 0 !important; }
+  .gs-account-print { box-sizing: border-box !important; display: block !important; position: static !important; inset: auto !important; top: auto !important; transform: none !important; width: 100% !important; height: auto !important; min-height: 0 !important; max-width: none !important; margin: 0 !important; padding: 0 !important; background: white !important; border: 0 !important; break-before: auto !important; page-break-before: auto !important; break-after: auto !important; page-break-after: auto !important; }
   `}
   .gs-print-row { break-inside: avoid !important; page-break-inside: avoid !important; }
   .gs-account-print table { width: 100% !important; }
