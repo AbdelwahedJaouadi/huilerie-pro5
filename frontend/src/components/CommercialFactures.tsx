@@ -497,7 +497,9 @@ export default function CommercialFactures({ initialInvoiceId = "" }: { initialI
     </div></div>}
     <style>{`.gs-invoice-print { display: none; } @page { margin: 5mm !important; } @media print {
   html, body, #root { height: auto !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; overflow: visible !important; }
-  .commercial-factures-print { display: contents !important; margin: 0 !important; padding: 0 !important; }
+  html, body, #root { display: block !important; align-items: initial !important; justify-content: initial !important; }
+  #root *:has(.commercial-factures-print) { display: contents !important; margin: 0 !important; padding: 0 !important; }
+  .commercial-factures-print { display: block !important; position: static !important; width: 100% !important; margin: 0 !important; padding: 0 !important; }
   ${mode === "invoices" ? `
   body > *:not(.gs-invoice-print) { display: none !important; }
   .gs-invoice-print, .gs-invoice-print * { visibility: visible !important; }
@@ -506,7 +508,7 @@ export default function CommercialFactures({ initialInvoiceId = "" }: { initialI
   .commercial-factures-print *:has(.gs-account-print) { display: contents !important; }
   .commercial-factures-print *:not(:has(.gs-account-print)):not(.gs-account-print):not(.gs-account-print *) { display: none !important; }
   .gs-account-print, .gs-account-print * { visibility: visible !important; }
-   .gs-account-print { display: block !important; position: static !important; width: 100% !important; height: auto !important; min-height: 0 !important; max-width: none !important; margin: 0 !important; padding: 4mm !important; background: white !important; border: 0 !important; }
+   .gs-account-print { display: block !important; position: static !important; inset: auto !important; top: 0 !important; align-self: flex-start !important; vertical-align: top !important; transform: none !important; width: 100% !important; height: auto !important; min-height: 0 !important; max-width: none !important; margin: 0 !important; padding: 0 4mm 4mm !important; background: white !important; border: 0 !important; }
   `}
   .gs-print-row { break-inside: avoid !important; page-break-inside: avoid !important; }
   .gs-account-print table { width: 100% !important; }
