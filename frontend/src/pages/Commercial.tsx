@@ -1943,19 +1943,38 @@ export default function Commercial({ embeddedStockView }: { embeddedStockView?: 
 
   const printOilPurchaseStatement = () => {
     const statement = document.querySelector<HTMLElement>(".oil-purchase-statement-print");
-    if (!statement) return;
+    if (!statement) {
+      window.alert(lang === "ar" ? "لا يوجد كشف حساب جاهز للطباعة." : "Aucun relevé n’est prêt à être imprimé.");
+      return;
+    }
+
     const printWindow = window.open("", "_blank");
     if (!printWindow) {
       window.alert(lang === "ar" ? "يرجى السماح بفتح النوافذ المنبثقة لإتمام الطباعة." : "Autorisez les fenêtres contextuelles pour imprimer le relevé.");
       return;
     }
-    const styles = Array.from(document.querySelectorAll('link[rel="stylesheet"], style'))
-      .map((element) => element.outerHTML)
-      .join("\n");
-    printWindow.onload = () => {
-      printWindow.focus();
-      printWindow.print();
-    };
+
+    // Build a self-contained print document: do not depend on app CSS assets
+    // or on visibility/overflow rules inherited from the full application.
+    const clone = statement.cloneNode(true) as HTMLElement;
+    const sourceNodes = [statement, ...Array.from(statement.querySelectorAll<HTMLElement>("*"))];
+    const cloneNodes = [clone, ...Array.from(clone.querySelectorAll<HTMLElement>("*"))];
+    sourceNodes.forEach((sourceNode, index) => {
+      const targetNode = cloneNodes[index];
+      if (!targetNode) return;
+      const computed = window.getComputedStyle(sourceNode);
+      const inlineStyles = Array.from(computed)
+        .map((property) => `${property}:${computed.getPropertyValue(property)}`)
+        .join(";");
+      targetNode.setAttribute("style", inlineStyles);
+      targetNode.removeAttribute("class");
+    });
+
+    clone.querySelectorAll("img").forEach((img) => {
+      img.style.maxWidth = "100%";
+      img.style.objectFit = "contain";
+    });
+
     printWindow.document.open();
     printWindow.document.write(`<!doctype html>
       <html lang="${lang === "ar" ? "ar" : "fr"}">
@@ -1963,26 +1982,40 @@ export default function Commercial({ embeddedStockView }: { embeddedStockView?: 
           <meta charset="utf-8" />
           <meta name="viewport" content="width=device-width, initial-scale=1" />
           <title>${lang === "ar" ? "كشف حساب الحريف" : "Relevé de compte client"}</title>
-          ${styles}
           <style>
             @page { size: A4 portrait; margin: 10mm; }
-            @media print {
-              html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; }
-              body * { visibility: visible !important; }
-              .oil-purchase-statement-print {
-                display: block !important; position: static !important; inset: auto !important;
-                width: 100% !important; margin: 0 !important; padding: 0 !important;
-                background: #fff !important; color: #111 !important;
-              }
-              .oil-purchase-statement-print table { width: 100% !important; min-width: 0 !important; table-layout: fixed !important; border-collapse: collapse !important; }
-              .oil-purchase-statement-print th, .oil-purchase-statement-print td { border: 1px solid #d6d3d1 !important; padding: 5px !important; color: #111 !important; }
-              .no-print, .oil-purchase-statement-no-print { display: none !important; }
-            }
+            html, body { margin: 0; padding: 0; background: #fff; color: #111; font-family: Arial, sans-serif; }
+            body { width: 100%; }
+            .print-document { display: block; width: 100%; }
+            table { width: 100% !important; min-width: 0 !important; table-layout: fixed; border-collapse: collapse; }
+            th, td { border: 1px solid #d6d3d1 !important; padding: 5px !important; color: #111 !important; overflow-wrap: anywhere; }
+            tr { break-inside: avoid; }
+            img { max-height: 64px; }
           </style>
         </head>
-        <body>${statement.outerHTML}</body>
+        <body><main class="print-document"></main></body>
       </html>`);
+    printWindow.document.querySelector("main")?.appendChild(clone);
     printWindow.document.close();
+
+    const printWhenReady = async () => {
+      try {
+        await printWindow.document.fonts.ready;
+        const images = Array.from(printWindow.document.images);
+        await Promise.all(images.map((image) => {
+          if (image.complete) return Promise.resolve();
+          return new Promise<void>((resolve) => {
+            image.addEventListener("load", () => resolve(), { once: true });
+            image.addEventListener("error", () => resolve(), { once: true });
+          });
+        }));
+      } catch {
+        // Printing should still proceed if a font or image cannot be loaded.
+      }
+      printWindow.focus();
+      printWindow.print();
+    };
+    void printWhenReady();
   };
 
   return (
