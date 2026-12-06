@@ -29,8 +29,9 @@ function selectorFor(element: HTMLElement): string {
   if (element.dataset.testid) return '[data-testid="' + element.dataset.testid.replace(/"/g, '\\"') + '"]';
   if (element.id) return "#" + CSS.escape(element.id);
   const parts: string[] = [];
+  const main = document.querySelector("main");
   let node: HTMLElement | null = element;
-  while (node && node !== document.body && parts.length < 7) {
+  while (node && node !== main && node !== document.body && parts.length < 7) {
     let part = node.tagName.toLowerCase();
     const parent: HTMLElement | null = node.parentElement;
     if (parent) {
@@ -40,7 +41,7 @@ function selectorFor(element: HTMLElement): string {
     parts.unshift(part);
     node = parent;
   }
-  return "main " + parts.join(" > ");
+  return "main > " + parts.join(" > ");
 }
 
 function applyRule(element: HTMLElement, rule: EditRule) {
