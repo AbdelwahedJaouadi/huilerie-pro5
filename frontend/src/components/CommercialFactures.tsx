@@ -495,7 +495,7 @@ export default function CommercialFactures({ initialInvoiceId = "" }: { initialI
       </div>
       <div className="mt-4 flex justify-end gap-2 border-t pt-3"><Button variant="outline" onClick={()=>setEditingInvoiceId("")}>{labels.cancel}</Button><Button disabled={addPayment.isPending || !paymentAmount.trim() || !paymentDate || editingInvoice.version == null || treasuryAccountsQuery.isPending || treasuryAccountsQuery.isError || (treasuryDirectoryConfigured && !paymentTreasuryAccountId)} onClick={()=>addPayment.mutate()}><Save className="mr-2 size-4"/>{addPayment.isPending ? (ar ? "جار الحفظ…" : "Enregistrement…") : labels.save}</Button></div>
     </div></div>}
-    <style>{`.gs-invoice-print { display: none; } @page { margin: 0 5mm 5mm 5mm !important; } @media print {
+    <style>{`.gs-invoice-print { display: none; } @page { margin: 5mm !important; } @media print {
   html, body, #root { height: auto !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; overflow: visible !important; }
   html, body, #root { display: block !important; align-items: initial !important; justify-content: initial !important; }
   #root *:has(.commercial-factures-print) { display: contents !important; margin: 0 !important; padding: 0 !important; }
