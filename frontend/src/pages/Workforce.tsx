@@ -412,7 +412,17 @@ export default function Workforce() {
 
   return (
     <div className="space-y-5" dir={ar ? "rtl" : "ltr"} data-testid="workforce-page">
-      <PageHeader title={ar ? "جدول العمال والحضور" : "Personnel et pointage"} sub={ar ? "السجلات التاريخية وحساب ساعات العمل" : "Historique du pointage et calcul des heures travaillées"} accent="bg-indigo-600" />
+      <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:gap-4">
+        <div className="shrink-0"><PageHeader title={ar ? "جدول العمال والحضور" : "Personnel et pointage"} sub={ar ? "السجلات التاريخية وحساب ساعات العمل" : "Historique du pointage et calcul des heures travaillées"} accent="bg-indigo-600" /></div>
+                <section className="grid min-w-0 flex-1 grid-cols-2 gap-2 xl:grid-cols-4">
+                  {[
+                    { label: ar ? "إجمالي ساعات العمل" : "Total des heures", value: durationLabel(totals.minutes), icon: Timer, tone: "border-blue-200 bg-gradient-to-br from-blue-100 via-sky-50 to-white text-blue-950", iconTone: "bg-blue-600 text-white" },
+                    { label: ar ? "ورديات مكتملة" : "Quarts terminés", value: totals.closed, icon: CheckCircle2, tone: "border-emerald-200 bg-gradient-to-br from-emerald-100 via-green-50 to-white text-emerald-950", iconTone: "bg-emerald-600 text-white" },
+                    { label: ar ? "ورديات مفتوحة (غير محسوبة)" : "Quarts ouverts (exclus)", value: totals.open, icon: Hourglass, tone: "border-amber-200 bg-gradient-to-br from-amber-100 via-yellow-50 to-white text-amber-950", iconTone: "bg-amber-500 text-white" },
+                    { label: ar ? "غياب مسجل يدوياً" : "Absences confirmées", value: totals.absent, icon: UserX, tone: "border-rose-200 bg-gradient-to-br from-rose-100 via-pink-50 to-white text-rose-950", iconTone: "bg-rose-600 text-white" },
+                  ].map((item) => <div key={item.label} className={`relative overflow-hidden rounded-xl border p-2 shadow-sm ${item.tone}`}><div className="flex items-start justify-between gap-3"><div className="text-xs font-semibold leading-tight opacity-80">{item.label}</div><span className={`grid size-8 shrink-0 place-items-center rounded-lg shadow-sm ${item.iconTone}`}><item.icon className="size-4" /></span></div><div className="mt-1 text-xl font-extrabold tracking-tight tabular-nums" dir="ltr">{item.value}</div></div>)}
+                </section>
+      </div>
       <section className="rounded-2xl border border-stone-200 bg-white p-4 shadow-sm sm:p-5">
         <div className="mb-4 flex flex-wrap items-end gap-4">
           <div className="space-y-1"><Label htmlFor="workforce-start">{ar ? "من تاريخ" : "Du"}</Label><div className="flex items-center gap-2"><CalendarDays className="size-4 text-stone-500" /><Input id="workforce-start" data-testid="workforce-start-date" type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} className="w-auto" /></div></div>
@@ -425,14 +435,6 @@ export default function Workforce() {
       </section>
       {data.isLoading ? <p className="py-8 text-center text-sm text-stone-500">{ar ? "جارٍ تحميل السجلات..." : "Chargement des pointages…"}</p> :
        data.isError ? <p className="py-8 text-center text-sm text-red-700">{ar ? "تعذر تحميل سجلات العمال." : "Impossible de charger les pointages."}</p> : <>
-        <section className="grid gap-3 sm:grid-cols-4">
-          {[
-            { label: ar ? "إجمالي ساعات العمل" : "Total des heures", value: durationLabel(totals.minutes), icon: Timer, tone: "border-blue-200 bg-gradient-to-br from-blue-100 via-sky-50 to-white text-blue-950", iconTone: "bg-blue-600 text-white" },
-            { label: ar ? "ورديات مكتملة" : "Quarts terminés", value: totals.closed, icon: CheckCircle2, tone: "border-emerald-200 bg-gradient-to-br from-emerald-100 via-green-50 to-white text-emerald-950", iconTone: "bg-emerald-600 text-white" },
-            { label: ar ? "ورديات مفتوحة (غير محسوبة)" : "Quarts ouverts (exclus)", value: totals.open, icon: Hourglass, tone: "border-amber-200 bg-gradient-to-br from-amber-100 via-yellow-50 to-white text-amber-950", iconTone: "bg-amber-500 text-white" },
-            { label: ar ? "غياب مسجل يدوياً" : "Absences confirmées", value: totals.absent, icon: UserX, tone: "border-rose-200 bg-gradient-to-br from-rose-100 via-pink-50 to-white text-rose-950", iconTone: "bg-rose-600 text-white" },
-          ].map((item) => <div key={item.label} className={`relative overflow-hidden rounded-2xl border p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${item.tone}`}><div className="flex items-start justify-between gap-3"><div className="text-sm font-semibold opacity-80">{item.label}</div><span className={`grid size-11 shrink-0 place-items-center rounded-xl shadow-sm ${item.iconTone}`}><item.icon className="size-6" /></span></div><div className="mt-3 text-3xl font-extrabold tracking-tight tabular-nums" dir="ltr">{item.value}</div></div>)}
-        </section>
         <div className="grid gap-4 xl:grid-cols-3">
           {renderSummary(ar ? "المجموع اليومي" : "Totaux journaliers", daily)}
           {renderSummary(ar ? "المجموع الأسبوعي (الاثنين إلى الأحد)" : "Totaux hebdomadaires (lundi au dimanche)", weekly)}
