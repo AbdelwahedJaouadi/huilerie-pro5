@@ -30,6 +30,21 @@ import { cn } from "@/lib/utils";
 import Audit from "@/pages/Audit";
 
 
+function VisualEditorButtonSettings() {
+  const { lang } = useI18n();
+  const [visible, setVisible] = useState(() => localStorage.getItem("oroverde-visual-editor-button-visible") !== "false");
+  const change = (value: boolean) => {
+    localStorage.setItem("oroverde-visual-editor-button-visible", String(value));
+    setVisible(value);
+    window.dispatchEvent(new Event("oroverde-visual-editor-visibility-change"));
+  };
+  return <section className="rounded-2xl border border-indigo-200 bg-white p-5 shadow-sm" data-testid="visual-editor-button-settings">
+    <div className="mb-4 flex items-center gap-3"><span className="grid size-10 place-items-center rounded-xl bg-indigo-100 text-indigo-700"><Pencil className="size-5" /></span><div><h2 className="font-semibold text-stone-900">{lang === "ar" ? "زر تعديل الصفحة" : "Bouton Modifier la page"}</h2><p className="text-sm text-stone-500">{lang === "ar" ? "التحكم في ظهور زر التعديل المرئي على صفحات التطبيق." : "Contrôler l’affichage du bouton d’édition visuelle dans l’application."}</p></div></div>
+    <label className="flex cursor-pointer items-center justify-between gap-4 rounded-xl bg-stone-50 p-4"><span className="font-medium text-stone-800">{lang === "ar" ? "إظهار زر Modifier la page" : "Afficher le bouton Modifier la page"}</span><input data-testid="visual-editor-button-toggle" type="checkbox" checked={visible} onChange={(e) => change(e.target.checked)} className="size-5 accent-indigo-700" /></label>
+    <p className="mt-3 text-xs text-stone-500">{lang === "ar" ? "عند إخفائه، تبقى التعديلات المرئية المحفوظة كما هي، ويمكن إعادة إظهاره من هذا الإعداد." : "Masquer le bouton ne supprime aucun réglage visuel enregistré. Vous pourrez le réafficher depuis ce paramètre."}</p>
+  </section>;
+}
+
 function NavigationRevealSettings() {
   const { lang } = useI18n();
   const [enabled, setEnabled] = useState(() => localStorage.getItem("oroverde-nav-reveal") === "true");
@@ -808,7 +823,7 @@ export default function SettingsPage() {
         } />
         
         <TabsContent value="users">
-          <div className="space-y-5"><NavigationRevealSettings /><UsersPanel /></div>
+          <div className="space-y-5"><NavigationRevealSettings /><VisualEditorButtonSettings /><UsersPanel /></div>
         </TabsContent>
         <TabsContent value="tariff"><div className="space-y-6"><PriceForm /><NumericConventionsPanel /></div></TabsContent>
         <TabsContent value="commercial-status"><div className="space-y-5"><CommercialModuleStatus /><CommercialOpeningBalanceSettings /></div></TabsContent>
