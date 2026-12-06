@@ -511,7 +511,7 @@ export default function CommercialFactures({ initialInvoiceId = "" }: { initialI
   .gs-account-print, .gs-account-print * { visibility: visible !important; }
   .gs-account-print { box-sizing: border-box !important; display: block !important; position: static !important; inset: auto !important; top: auto !important; transform: none !important; width: 100% !important; height: auto !important; min-height: 0 !important; max-width: none !important; margin: 0 !important; padding: 0 !important; background: white !important; border: 0 !important; break-before: auto !important; page-break-before: auto !important; break-after: auto !important; page-break-after: auto !important; }
   .gs-account-print-statement { position: absolute !important; top: 0 !important; left: 0 !important; right: 0 !important; width: 100% !important; margin: 0 !important; break-before: avoid-page !important; page-break-before: avoid !important; break-after: avoid-page !important; page-break-after: avoid !important; }
-  .gs-account-print-global { position: absolute !important; top: 0 !important; left: 0 !important; right: 0 !important; width: 100% !important; margin: 0 !important; break-before: avoid-page !important; page-break-before: avoid !important; break-after: avoid-page !important; page-break-after: avoid !important; }
+  .gs-account-print-global { position: absolute !important; top: 0 !important; left: 0 !important; right: 0 !important; width: 100% !important; margin: 0 !important; break-before: avoid-page !important; page-break-before: avoid !important; break-after: auto !important; page-break-after: auto !important; }
   `}
   .gs-print-row { break-inside: avoid !important; page-break-inside: avoid !important; }
   .gs-account-print table { width: 100% !important; }
