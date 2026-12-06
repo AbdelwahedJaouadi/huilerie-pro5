@@ -502,9 +502,9 @@ export default function CommercialFactures({ initialInvoiceId = "" }: { initialI
   .commercial-factures-print { display: block !important; position: static !important; width: 100% !important; margin: 0 !important; padding: 0 !important; }
   ${mode === "invoices" ? `
   body:has(.gs-invoice-print) > *:not(.gs-invoice-print) { display: none !important; }
-  body:has(.gs-invoice-print) { margin: 0 !important; padding: 0 !important; }
+  html:has(.gs-invoice-print), body:has(.gs-invoice-print) { height: 286mm !important; min-height: 0 !important; max-height: 286mm !important; margin: 0 !important; padding: 0 !important; overflow: hidden !important; }\n  body:has(.gs-invoice-print) { position: relative !important; }
   .gs-invoice-print, .gs-invoice-print * { visibility: visible !important; }
-  .gs-invoice-print { display: block !important; position: absolute !important; top: 0 !important; left: 0 !important; right: 0 !important; width: 100% !important; height: auto !important; min-height: 0 !important; max-width: none !important; margin: 0 !important; padding: 0 !important; background: white !important; border: 0 !important; color: #111 !important; transform: none !important; break-inside: avoid-page !important; page-break-inside: avoid !important; break-after: avoid-page !important; page-break-after: avoid !important; }
+  .gs-invoice-print { display: block !important; position: absolute !important; top: 0 !important; left: 0 !important; right: 0 !important; width: 100% !important; height: auto !important; min-height: 0 !important; max-height: 286mm !important; max-width: none !important; margin: 0 !important; padding: 0 !important; overflow: hidden !important; background: white !important; border: 0 !important; color: #111 !important; transform: none !important; break-inside: auto !important; page-break-inside: auto !important; break-after: auto !important; page-break-after: auto !important; }
   ` : `
   .commercial-factures-print *:has(.gs-account-print) { display: contents !important; }
   .commercial-factures-print *:not(:has(.gs-account-print)):not(.gs-account-print):not(.gs-account-print *) { display: none !important; }
