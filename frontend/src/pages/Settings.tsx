@@ -823,7 +823,7 @@ export default function SettingsPage() {
         } />
         
         <TabsContent value="users">
-          <div className="space-y-5"><NavigationRevealSettings /><VisualEditorButtonSettings /><UsersPanel /></div>
+          <div className="space-y-5"><div className="grid grid-cols-1 gap-5 lg:grid-cols-2"><NavigationRevealSettings /><VisualEditorButtonSettings /></div><UsersPanel /></div>
         </TabsContent>
         <TabsContent value="tariff"><div className="space-y-6"><PriceForm /><NumericConventionsPanel /></div></TabsContent>
         <TabsContent value="commercial-status"><div className="space-y-5"><CommercialModuleStatus /><CommercialOpeningBalanceSettings /></div></TabsContent>
