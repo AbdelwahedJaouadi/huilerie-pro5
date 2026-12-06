@@ -2604,7 +2604,7 @@ export default function Commercial({ embeddedStockView }: { embeddedStockView?: 
             {selectedSupplier && <div className="code-reveal space-y-5">
               <div className="flex flex-wrap items-start justify-between gap-4 rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
                 <div><div className="text-xs font-semibold uppercase tracking-wider text-stone-500">{lang === "ar" ? "المزوّد" : "Fournisseur"}</div><div className="font-heading text-3xl font-bold text-stone-900">{value(selectedSupplier.name)}</div><div className="mt-1 flex items-center gap-2 text-sm text-stone-600"><Phone className="size-4"/><span dir="ltr">{value(selectedSupplier.phone)}</span></div><div className="mt-1 text-xs text-stone-500">{l.taxId}: {value(selectedSupplier.tax_identifier)}</div></div>
-                <div className="flex gap-2">{canEditRecords && <Button variant="outline" onClick={() => { beginSupplierEdit(selectedSupplier); setShowSupplierForm(true); }} className="rounded-xl border-teal-300 text-teal-800 hover:bg-teal-50"><Pencil className="size-4"/>{l.editSupplier}</Button>}{canDeleteRecords && <Button variant="outline" onClick={() => window.confirm(l.confirmDeleteSupplier) && deleteSupplier.mutate(selectedSupplier)} disabled={deleteSupplier.isPending} className="rounded-xl border-red-200 text-red-700 hover:bg-red-50"><Trash2 className="size-4"/>{l.deleteSupplier}</Button>}</div>
+                <div className="flex items-start gap-2">{canEditRecords && <div className="flex flex-col gap-2"><Button variant="outline" onClick={() => { beginSupplierEdit(selectedSupplier); setShowSupplierForm(true); }} className="rounded-xl border-teal-300 text-teal-800 hover:bg-teal-50"><Pencil className="size-4"/>{l.editSupplier}</Button><Button type="button" variant="outline" className="border-emerald-600 bg-emerald-600 text-white hover:border-emerald-700 hover:bg-emerald-700 hover:text-white" onClick={printSupplierStatement} disabled={!supplierStatement.data}><Printer className="mr-2 size-4"/>{lang === "ar" ? "طباعة كشف حساب المزوّد PDF" : "Imprimer le relevé fournisseur PDF"}</Button></div>}{canDeleteRecords && <Button variant="outline" onClick={() => window.confirm(l.confirmDeleteSupplier) && deleteSupplier.mutate(selectedSupplier)} disabled={deleteSupplier.isPending} className="rounded-xl border-red-200 text-red-700 hover:bg-red-50"><Trash2 className="size-4"/>{l.deleteSupplier}</Button>}</div>
               </div>
               <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
                 <StatCard tone="rose" label={lang === "ar" ? "عدد المشتريات" : "Achats"} value={supplierPurchaseCount} icon={<ShoppingCart />} />
@@ -2617,11 +2617,6 @@ export default function Commercial({ embeddedStockView }: { embeddedStockView?: 
                 <StatCard tone="emerald" label={lang === "ar" ? "إجمالي المشتريات المعتمدة" : "Achats approuvés"} value={money(supplierStatement.data?.total_purchases_tnd ?? 0)} icon={<ShoppingCart />} />
                 <StatCard tone="sky" label={lang === "ar" ? "إجمالي المدفوع" : "Total payé"} value={money(supplierStatement.data?.total_paid_tnd ?? 0)} icon={<Wallet />} />
                 <StatCard tone="rose" label={lang === "ar" ? "الدين المتبقي للمزوّد" : "Dette restante"} value={money(supplierStatement.data?.outstanding_tnd ?? 0)} icon={<FileText />} />
-              </div>
-              <div className="no-print flex justify-end">
-                <Button type="button" variant="outline" className="border-emerald-600 bg-emerald-600 text-white hover:border-emerald-700 hover:bg-emerald-700 hover:text-white" onClick={printSupplierStatement} disabled={!supplierStatement.data}>
-                  <Printer className="mr-2 size-4"/>{lang === "ar" ? "طباعة كشف حساب المزوّد PDF" : "Imprimer le relevé fournisseur PDF"}
-                </Button>
               </div>
               <div className="print-sheet print-area supplier-statement-print rounded-2xl border border-stone-200 bg-white p-8 text-stone-900">
                 <div className="mb-5 flex items-start justify-between border-b pb-4">
