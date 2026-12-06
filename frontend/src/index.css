@@ -680,35 +680,32 @@ body:has(.home-redesign) [data-testid="bottom-nav"] a svg { color:currentColor!i
 }
 
 
-/* Supplier statement: print only this report in the current tab, with an exact 5 mm page margin. */
+/* Supplier statement: isolate the report at the document root for reliable top-aligned printing. */
 @page supplier-statement {
   size: auto;
   margin: 5mm;
 }
 @media print {
-  body.supplier-statement-printing > * {
-    visibility: hidden !important;
+  body.supplier-statement-printing {
+    display: block !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    min-height: 0 !important;
+    height: auto !important;
   }
-  body.supplier-statement-printing .supplier-statement-print,
-  body.supplier-statement-printing .supplier-statement-print * {
-    visibility: visible !important;
+  body.supplier-statement-printing > *:not(.supplier-statement-print) {
+    display: none !important;
   }
-  body.supplier-statement-printing .supplier-statement-print {
+  body.supplier-statement-printing > .supplier-statement-print {
     page: supplier-statement;
     display: block !important;
-    position: absolute !important;
-    top: 0 !important;
-    right: 0 !important;
-    bottom: auto !important;
-    left: 0 !important;
-    inset: 0 0 auto 0 !important;
-    width: auto !important;
+    position: static !important;
+    inset: auto !important;
+    width: 100% !important;
     height: auto !important;
     min-height: 0 !important;
     margin: 0 !important;
     padding: 0 !important;
-    align-self: flex-start !important;
-    justify-self: start !important;
     border: 0 !important;
     border-radius: 0 !important;
     box-shadow: none !important;
@@ -717,9 +714,12 @@ body:has(.home-redesign) [data-testid="bottom-nav"] a svg { color:currentColor!i
     transform: none !important;
     opacity: 1 !important;
     overflow: visible !important;
-    z-index: 99999 !important;
     break-inside: auto !important;
     page-break-inside: auto !important;
+  }
+  body.supplier-statement-printing > .supplier-statement-print,
+  body.supplier-statement-printing > .supplier-statement-print * {
+    visibility: visible !important;
   }
   body.supplier-statement-printing .supplier-statement-print table {
     width: 100% !important;
