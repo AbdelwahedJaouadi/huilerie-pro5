@@ -696,11 +696,19 @@ body:has(.home-redesign) [data-testid="bottom-nav"] a svg { color:currentColor!i
   body.supplier-statement-printing .supplier-statement-print {
     page: supplier-statement;
     display: block !important;
-    position: fixed !important;
-    inset: 0 auto auto 0 !important;
-    width: 100% !important;
+    position: absolute !important;
+    top: 0 !important;
+    right: 0 !important;
+    bottom: auto !important;
+    left: 0 !important;
+    inset: 0 0 auto 0 !important;
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
     margin: 0 !important;
     padding: 0 !important;
+    align-self: flex-start !important;
+    justify-self: start !important;
     border: 0 !important;
     border-radius: 0 !important;
     box-shadow: none !important;
