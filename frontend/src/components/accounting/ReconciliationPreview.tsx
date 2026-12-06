@@ -57,14 +57,14 @@ const eligibilityText = (value: string, ar: boolean) => {
 const amountText = (row: Candidate) => row.amount == null ? "—" : `${row.amount} ${row.currency || ""}`.trim();
 
 function Metric({ title, value, detail, tone }: { title: string; value: number; detail: string; tone: "green" | "amber" | "red" | "slate" }) {
+  // Match the StatCard palette used in Situation journalière.
   const styles = {
-    // First two summary cards use the yellow palette; the last two use orange.
-    green: "border-yellow-300 bg-[#fef08a] text-yellow-950",
-    amber: "border-orange-300 bg-[#ffedd5] text-orange-950",
-    red: "border-orange-300 bg-[#ffedd5] text-orange-950",
-    slate: "border-yellow-300 bg-[#fef08a] text-yellow-950",
+    green: "border-green-200 bg-[#F0FDF4] text-[#14532D]",
+    amber: "border-yellow-200 bg-[#FEFCE8] text-[#713F12]",
+    red: "border-rose-200 bg-rose-50 text-rose-900",
+    slate: "border-sky-200 bg-sky-50 text-sky-900",
   };
-  return <Card className={styles[tone]}><CardContent className="p-4">
+  return <Card className={`rounded-2xl border shadow-none ${styles[tone]}`}><CardContent className="p-5">
     <p className="text-sm font-medium opacity-80">{title}</p>
     <p className="mt-1 text-2xl font-bold tabular-nums">{value}</p>
     <p className="mt-1 text-xs opacity-75">{detail}</p>
