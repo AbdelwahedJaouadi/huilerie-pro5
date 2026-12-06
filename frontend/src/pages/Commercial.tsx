@@ -1941,6 +1941,50 @@ export default function Commercial({ embeddedStockView }: { embeddedStockView?: 
     // Supporting/setup sections are grouped after the operational flow.
   ];
 
+  const printOilPurchaseStatement = () => {
+    const statement = document.querySelector<HTMLElement>(".oil-purchase-statement-print");
+    if (!statement) return;
+    const printWindow = window.open("", "_blank");
+    if (!printWindow) {
+      window.alert(lang === "ar" ? "يرجى السماح بفتح النوافذ المنبثقة لإتمام الطباعة." : "Autorisez les fenêtres contextuelles pour imprimer le relevé.");
+      return;
+    }
+    const styles = Array.from(document.querySelectorAll('link[rel="stylesheet"], style'))
+      .map((element) => element.outerHTML)
+      .join("\n");
+    printWindow.onload = () => {
+      printWindow.focus();
+      printWindow.print();
+    };
+    printWindow.document.open();
+    printWindow.document.write(`<!doctype html>
+      <html lang="${lang === "ar" ? "ar" : "fr"}">
+        <head>
+          <meta charset="utf-8" />
+          <meta name="viewport" content="width=device-width, initial-scale=1" />
+          <title>${lang === "ar" ? "كشف حساب الحريف" : "Relevé de compte client"}</title>
+          ${styles}
+          <style>
+            @page { size: A4 portrait; margin: 10mm; }
+            @media print {
+              html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; }
+              body * { visibility: visible !important; }
+              .oil-purchase-statement-print {
+                display: block !important; position: static !important; inset: auto !important;
+                width: 100% !important; margin: 0 !important; padding: 0 !important;
+                background: #fff !important; color: #111 !important;
+              }
+              .oil-purchase-statement-print table { width: 100% !important; min-width: 0 !important; table-layout: fixed !important; border-collapse: collapse !important; }
+              .oil-purchase-statement-print th, .oil-purchase-statement-print td { border: 1px solid #d6d3d1 !important; padding: 5px !important; color: #111 !important; }
+              .no-print, .oil-purchase-statement-no-print { display: none !important; }
+            }
+          </style>
+        </head>
+        <body>${statement.outerHTML}</body>
+      </html>`);
+    printWindow.document.close();
+  };
+
   return (
     <div className={`commercial-workspace mx-auto max-w-7xl space-y-6 ${embeddedStockView ? "commercial-embedded-stock" : ""}`} dir={lang === "ar" ? "rtl" : "ltr"}>
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -2198,7 +2242,7 @@ export default function Commercial({ embeddedStockView }: { embeddedStockView?: 
                   <option value="">{lang === "ar" ? "اختر الحريف" : "Choisir un client"}</option>
                   {Array.from(new Map((oilPurchases.data ?? []).map((p) => [p.customer_id, p.customer_name])).entries()).map(([id, name]) => <option key={id} value={String(id)}>{value(name, String(id))}</option>)}
                 </select>
-                {oilPurchaseStatementCustomerId && oilPurchaseStatement.data && <Button type="button" size="sm" onClick={() => window.print()}><Printer className="mr-2 size-4" />{lang === "ar" ? "طباعة / PDF" : "Imprimer / PDF"}</Button>}
+                {oilPurchaseStatementCustomerId && oilPurchaseStatement.data && <Button type="button" size="sm" onClick={printOilPurchaseStatement}><Printer className="mr-2 size-4" />{lang === "ar" ? "طباعة / PDF" : "Imprimer / PDF"}</Button>}
               </div>
             </div>
             {oilPurchaseStatementCustomerId && oilPurchaseStatement.data && <div className="oil-purchase-statement-print print-area space-y-3" dir={lang === "ar" ? "rtl" : "ltr"}>
