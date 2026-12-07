@@ -126,6 +126,10 @@ export default function FacturesCommun({ initialGsInvoiceId = "" }: { initialGsI
     return labels.unpaid;
   };
   const openOriginal = (row: CombinedRow, action: "view" | "edit" | "print" | "delete" = "view") => {
+    if (action === "view" && row.source === "GS") {
+      setSelectedInvoiceId(row.rawId);
+      return;
+    }
     if (row.source === "Oro Verde") navigate("/factures?invoice_id=" + encodeURIComponent(row.rawId) + "&invoice_action=" + action);
     else navigate("/commercial?tab=factures&invoice_id=" + encodeURIComponent(row.rawId) + "&invoice_action=" + action);
   };
