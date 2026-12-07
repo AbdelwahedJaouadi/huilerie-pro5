@@ -27,17 +27,36 @@ function readRules(): RuleMap {
 }
 
 function selectorFor(element: HTMLElement): string {
-  if (element.dataset.testid) return '[data-testid="' + element.dataset.testid.replace(/"/g, '\\"') + '"]';
-  if (element.id) return "#" + CSS.escape(element.id);
   const parts: string[] = [];
   const main = document.querySelector("main");
   let node: HTMLElement | null = element;
-  while (node && node !== main && node !== document.body && parts.length < 7) {
+  while (node && node !== main && node !== document.body && parts.length < 10) {
     let part = node.tagName.toLowerCase();
+    if (node.id) {
+      part = "#" + CSS.escape(node.id);
+    } else if (node.dataset.testid) {
+      part = '[data-testid="' + node.dataset.testid.replace(/"/g, '\\"') + '"]';
+    } else {
+      const stableAttribute = node.getAttribute("aria-label") || node.getAttribute("title") || node.getAttribute("name");
+      if (stableAttribute) {
+        const attribute = node.hasAttribute("aria-label") ? "aria-label" : node.hasAttribute("title") ? "title" : "name";
+        part += "[" + attribute + '="' + stableAttribute.replace(/"/g, '\\"') + '"]';
+      } else if (node.classList.length) {
+        // Utility classes are more stable across renders than positional selectors.
+        part += Array.from(node.classList).map((name) => "." + CSS.escape(name)).join("");
+      }
+    }
     const parent: HTMLElement | null = node.parentElement;
     if (parent) {
-      const siblings = Array.from(parent.children).filter((child) => child.tagName === node!.tagName);
-      if (siblings.length > 1) part += ":nth-of-type(" + (siblings.indexOf(node) + 1) + ")";
+      const matches = Array.from(parent.children).filter((child) => {
+        if (child.tagName !== node!.tagName) return false;
+        if (part.startsWith("#") || part.startsWith("[data-testid=") || part.includes("[aria-label=") || part.includes("[title=") || part.includes("[name=")) {
+          return child.matches(part);
+        }
+        const childPart = child.tagName.toLowerCase() + Array.from(child.classList).map((name) => "." + CSS.escape(name)).join("");
+        return childPart === part;
+      });
+      if (matches.length > 1) part += ":nth-of-type(" + (Array.from(parent.children).filter((child) => child.tagName === node!.tagName).indexOf(node) + 1) + ")";
     }
     parts.unshift(part);
     node = parent;
