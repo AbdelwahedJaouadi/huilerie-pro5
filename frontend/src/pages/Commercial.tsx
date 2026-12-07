@@ -284,7 +284,7 @@ export default function Commercial({ embeddedStockView }: { embeddedStockView?: 
   const [supplierPaymentReference, setSupplierPaymentReference] = useState("");
   const [supplierPaymentNotes, setSupplierPaymentNotes] = useState("");
   const [selectedBuyerId, setSelectedBuyerId] = useState("");
-  const [buyerInvoiceToOpen, setBuyerInvoiceToOpen] = useState("");
+  const [buyerInvoiceToOpen, setBuyerInvoiceToOpen] = useState(() => searchParams.get("invoice_id") || "");
   const [buyerSearch, setBuyerSearch] = useState("");
   const [showBuyerForm, setShowBuyerForm] = useState(false);
   const [purchaseSupplierId, setPurchaseSupplierId] = useState("");
