@@ -1936,7 +1936,7 @@ export default function Commercial({ embeddedStockView }: { embeddedStockView?: 
 
     { id: "production", label: l.productionTab, icon: Factory },
     { id: "transfers", label: l.internalMovementsTab, icon: RefreshCw },
-    { id: "sales", label: lang === "ar" ? "المبيعات والفواتير" : "Ventes/Factures", icon: ShoppingCart },
+    { id: "sales", label: lang === "ar" ? "المبيعات" : "Ventes", icon: ShoppingCart },
     
     { id: "accounting", label: lang === "ar" ? "المحاسبة" : "Comptabilité", icon: Calculator },
     // Supporting/setup sections are grouped after the operational flow.
