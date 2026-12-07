@@ -1,19 +1,20 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import { FileText, Search, Pencil, Printer, Trash2 } from "lucide-react";
+import { FileText, Search, Pencil, Printer, Trash2, FileSpreadsheet, BookOpenCheck } from "lucide-react";
 import { apiGet } from "@/lib/api";
 import { fmtDate, fmtMoney, fmtNum, useI18n } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ClientAccounts from "@/components/ClientAccounts";
+import { StatCard } from "@/components/shared";
 import { useMe } from "@/lib/useMe";
 
 type AnyRow = Record<string, any>;
 type CombinedRow = {
   id: string; source: "Oro Verde" | "GS"; number: string; date: string;
   client: string; load: string; quantity: number; unitPrice: number;
-  total: number; paid: number; credits: number; balance: number;
+  total: number; paid: number; settled: number; credits: number; balance: number;
   status: string; rawId: string;
 };
 
@@ -51,7 +52,7 @@ export default function FacturesCommun() {
       number: String(x.number ?? "—"), date: String(x.created_at ?? x.day ?? ""),
       client: String(x.client_name ?? "—"), load: String(x.load_code ?? "—"),
       quantity: Number(x.oil_kg ?? 0), unitPrice: Number(x.price_per_kg ?? 0),
-      total: Number(x.total ?? 0), paid: Number(x.paid_amount ?? 0), credits: 0,
+      total: Number(x.total ?? 0), paid: Number(x.paid_amount ?? 0), settled: Number(x.paid_amount ?? 0), credits: 0,
       balance: Number(x.balance ?? 0),
       status: Number(x.balance ?? 0) <= 0.005 ? "PAID" : Number(x.paid_amount ?? 0) > 0 ? "PARTIAL" : "UNPAID",
     }));
@@ -64,6 +65,7 @@ export default function FacturesCommun() {
         client: String(buyer?.name ?? x.buyer_name ?? "—"), load: String(x.batch_code ?? "—"),
         quantity: Number(x.quantity_kg ?? 0), unitPrice: Number(x.unit_price_dt ?? 0),
         total: Number(x.total_amount_dt ?? 0), paid: Number(x.paid_amount_dt ?? 0),
+        settled: Number(x.paid_amount_dt ?? 0) + Number(x.applied_credit_amount_dt ?? 0),
         credits: Number(x.credited_amount_dt ?? 0), balance: Number(x.outstanding_amount_dt ?? 0),
         status: String(x.payment_status ?? "UNPAID"),
       };
@@ -86,7 +88,7 @@ export default function FacturesCommun() {
     });
   }, [rows, source, status, start, end, search]);
   const labels = ar ? {
-    search: "ابحث برقم الفاتورة أو الحريف أو الحمولة", source: "المصدر", all: "الكل",
+    search: "ابحث عن فاتورة أو حريف أو كود التتبع", source: "المصدر", all: "الكل",
     status: "حالة الدفع", paid: "مدفوعة", partial: "مدفوعة جزئياً", unpaid: "غير مدفوعة",
     credited: "مغطاة بإشعار دائن", from: "من", to: "إلى", number: "رقم الفاتورة",
     date: "التاريخ", client: "الحريف", load: "الحمولة", quantity: "الكمية (kg)",
@@ -95,7 +97,7 @@ export default function FacturesCommun() {
     origin: "المصدر", loading: "جار تحميل الفواتير…", none: "لا توجد فواتير مطابقة",
     error: "تعذر تحميل بعض الفواتير. تحقق من الاتصال ثم أعد المحاولة.",
   } : {
-    search: "Rechercher par n° facture, client ou chargement", source: "Origine", all: "Toutes",
+    search: "Rechercher facture, client ou code de traçabilité", source: "Origine", all: "Toutes",
     status: "Statut", paid: "Payée", partial: "Partielle", unpaid: "Impayée",
     credited: "Couverte par avoir", from: "Du", to: "Au", number: "N° facture",
     date: "Date", client: "Client", load: "Chargement", quantity: "Quantité (kg)",
@@ -129,6 +131,12 @@ export default function FacturesCommun() {
         <label className="grid gap-1 text-sm md:col-span-4"><span>{labels.search}</span><div className="relative"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-stone-400"/><Input className="pl-9" value={search} onChange={e=>setSearch(e.target.value)} placeholder={labels.search}/></div></label>
       </div>
     </section>
+    {!loading && !failed && <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <StatCard tone="sky" label={ar ? "عدد الفواتير" : "Nombre de factures"} value={filtered.length} icon={<FileText />} />
+      <StatCard tone="gold" label={ar ? "إجمالي الفواتير" : "Total facturé"} value={money(totalInvoiced)} icon={<FileSpreadsheet />} />
+      <StatCard tone="emerald" label={ar ? "المدفوع" : "Payé"} value={money(totalPaid)} icon={<BookOpenCheck />} />
+      <StatCard tone="rose" label={ar ? "إجمالي المتبقي" : "Total restant dû"} value={money(totalRemaining)} icon={<FileText />} />
+    </div>}
     {loading && <p className="rounded-xl border bg-white p-5 text-center text-sm text-stone-500">{labels.loading}</p>}
     {failed && <p className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">{labels.error}</p>}
     {!loading && !failed && <div className="overflow-x-auto rounded-2xl border border-blue-200 bg-blue-50 shadow-sm">
