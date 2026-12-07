@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { FileText, Search, Pencil, Printer, Trash2, FileSpreadsheet, BookOpenCheck } from "lucide-react";
@@ -18,7 +18,7 @@ type CombinedRow = {
   status: string; rawId: string;
 };
 
-export default function FacturesCommun() {
+export default function FacturesCommun({ initialGsInvoiceId = "", initialGsInvoiceAction = "" }: { initialGsInvoiceId?: string; initialGsInvoiceAction?: string }) {
   const { lang } = useI18n();
   const ar = lang === "ar";
   const admin = useMe().data?.role === "admin";
@@ -26,6 +26,15 @@ export default function FacturesCommun() {
   const [source, setSource] = useState("all");
   const [status, setStatus] = useState("all");
   const [search, setSearch] = useState("");
+  const [selectedInvoiceId, setSelectedInvoiceId] = useState(initialGsInvoiceId);
+  const initialActionHandled = useRef(false);
+  const [printRequestedInvoiceId, setPrintRequestedInvoiceId] = useState("");
+  const [editingInvoiceId, setEditingInvoiceId] = useState("");
+  const [paymentAmount, setPaymentAmount] = useState("");
+  const [paymentDate, setPaymentDate] = useState(new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Tunis" }));
+  const [paymentMethod, setPaymentMethod] = useState<"CASH" | "BANK_TRANSFER" | "CHEQUE">("CASH");
+  const [paymentReference, setPaymentReference] = useState("");
+  const [paymentTreasuryAccountId, setPaymentTreasuryAccountId] = useState("");
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
   const traditional = useQuery({
@@ -46,6 +55,23 @@ export default function FacturesCommun() {
       return Array.isArray(result) ? result : [];
     },
   });
+  useEffect(() => {
+    if (!initialGsInvoiceId || !gsInvoices.data?.length || initialActionHandled.current) return;
+    const target = gsInvoices.data.find((invoice: AnyRow) => String(invoice.id) === initialGsInvoiceId);
+    if (!target) return;
+    initialActionHandled.current = true;
+    setSelectedInvoiceId(String(target.id));
+    if (initialGsInvoiceAction === "edit" && admin && Number(target.outstanding_amount_dt ?? 0) > 0) {
+      setEditingInvoiceId(String(target.id));
+      setPaymentAmount("");
+      setPaymentDate(new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Tunis" }));
+      setPaymentMethod("CASH");
+      setPaymentReference("");
+      setPaymentTreasuryAccountId("");
+    } else if (initialGsInvoiceAction === "print") {
+      setPrintRequestedInvoiceId(String(target.id));
+    }
+  }, [initialGsInvoiceId, initialGsInvoiceAction, gsInvoices.data, admin]);
   const rows = useMemo<CombinedRow[]>(() => {
     const ov = (traditional.data ?? []).map((x): CombinedRow => ({
       id: "ov:" + x.id, rawId: String(x.id), source: "Oro Verde",
@@ -107,6 +133,14 @@ export default function FacturesCommun() {
     error: "Certaines factures n’ont pas pu être chargées. Vérifiez la connexion et actualisez.",
   };
   const loading = traditional.isPending || gsInvoices.isPending || buyersQuery.isPending;
+  useEffect(() => {
+    if (!printRequestedInvoiceId || selectedInvoiceId !== printRequestedInvoiceId) return;
+    const timer = window.setTimeout(() => {
+      window.print();
+      setPrintRequestedInvoiceId("");
+    }, 120);
+    return () => window.clearTimeout(timer);
+  }, [printRequestedInvoiceId, selectedInvoiceId]);
   const failed = traditional.isError || gsInvoices.isError || buyersQuery.isError;
   const money = (v: number) => fmtMoney(v);
   const totalInvoiced = filtered.reduce((sum, row) => sum + row.total, 0);
@@ -121,7 +155,7 @@ export default function FacturesCommun() {
   };
   const openOriginal = (row: CombinedRow, action: "view" | "edit" | "print" | "delete" = "view") => {
     if (row.source === "Oro Verde") navigate("/factures?invoice_id=" + encodeURIComponent(row.rawId) + "&invoice_action=" + action);
-    else navigate("/commercial?tab=factures&invoice_id=" + encodeURIComponent(row.rawId) + "&invoice_action=" + action);
+    else navigate("/factures?gs_invoice_id=" + encodeURIComponent(row.rawId) + "&gs_invoice_action=" + action);
   };
   return <div className="space-y-4">
     <ClientAccounts />
