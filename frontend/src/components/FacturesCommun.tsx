@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import { FileText, Search, Printer } from "lucide-react";
+import { FileText, Search } from "lucide-react";
 import { apiGet } from "@/lib/api";
 import { fmtDate, fmtMoney, fmtNum, useI18n } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
@@ -114,7 +114,7 @@ export default function FacturesCommun() {
   };
   const openOriginal = (row: CombinedRow) => {
     if (row.source === "Oro Verde") navigate("/factures?invoice_id=" + encodeURIComponent(row.rawId));
-    else navigate("/commercial?tab=factures");
+    else navigate("/commercial?tab=factures&invoice_id=" + encodeURIComponent(row.rawId));
   };
   return <div className="space-y-4">
     <section className="rounded-2xl border border-blue-200 bg-white p-4 shadow-sm">
@@ -132,7 +132,7 @@ export default function FacturesCommun() {
     {!loading && !failed && <div className="overflow-x-auto rounded-2xl border border-blue-200 bg-blue-50 shadow-sm">
       <table className="w-full min-w-[1250px] text-sm"><thead className="bg-blue-200 text-blue-950"><tr>{[labels.number,labels.date,labels.client,labels.load,labels.quantity,labels.unit,labels.total,labels.paidCol,labels.credits,labels.balance,labels.state,labels.origin,labels.actions].map(x=><th key={x} className="whitespace-nowrap p-3 text-left">{x}</th>)}</tr></thead>
       <tbody>{filtered.map(row=><tr key={row.id} className="border-t border-blue-200 hover:bg-blue-100">
-        <td className="whitespace-nowrap p-3 font-semibold">{row.number}</td><td className="whitespace-nowrap p-3">{fmtDate(row.date)}</td><td className="p-3">{row.client}</td><td className="p-3">{row.load}</td><td className="p-3 text-right">{fmtNum(row.quantity)}</td><td className="p-3 text-right">{money(row.unitPrice)}</td><td className="p-3 text-right font-semibold">{money(row.total)}</td><td className="p-3 text-right">{money(row.paid)}</td><td className="p-3 text-right">{row.source === "GS" ? money(row.credits) : "—"}</td><td className="p-3 text-right">{money(row.balance)}</td><td className="p-3">{statusLabel(row.status)}</td><td className="p-3"><span className={row.source === "GS" ? "rounded-full bg-violet-100 px-2 py-1 text-violet-800" : "rounded-full bg-emerald-100 px-2 py-1 text-emerald-800"}>{row.source}</span></td><td className="p-3"><Button size="sm" variant="outline" onClick={()=>openOriginal(row)}><Printer className="mr-1 size-4"/>{labels.open}</Button></td>
+        <td className="whitespace-nowrap p-3 font-semibold">{row.number}</td><td className="whitespace-nowrap p-3">{fmtDate(row.date)}</td><td className="p-3">{row.client}</td><td className="p-3">{row.load}</td><td className="p-3 text-right">{fmtNum(row.quantity)}</td><td className="p-3 text-right">{money(row.unitPrice)}</td><td className="p-3 text-right font-semibold">{money(row.total)}</td><td className="p-3 text-right">{money(row.paid)}</td><td className="p-3 text-right">{row.source === "GS" ? money(row.credits) : "—"}</td><td className="p-3 text-right">{money(row.balance)}</td><td className="p-3">{statusLabel(row.status)}</td><td className="p-3"><span className={row.source === "GS" ? "rounded-full bg-violet-100 px-2 py-1 text-violet-800" : "rounded-full bg-emerald-100 px-2 py-1 text-emerald-800"}>{row.source}</span></td><td className="p-3"><Button size="sm" variant="outline" onClick={()=>openOriginal(row)}><FileText className="mr-1 size-4"/>{labels.open}</Button></td>
       </tr>)}</tbody></table>
       {!filtered.length && <p className="p-8 text-center text-stone-500">{labels.none}</p>}
     </div>}
