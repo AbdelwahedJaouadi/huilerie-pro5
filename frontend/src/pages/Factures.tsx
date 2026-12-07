@@ -142,6 +142,7 @@ export default function Factures() {
   const rows = invoices.data ?? [];
   useEffect(() => {
     if (!requestedInvoiceId || !rows.length) return;
+    setActiveTab("original");
     const target = rows.find((invoice) => invoice.id === requestedInvoiceId);
     if (target && selected?.id !== target.id) setSelected(target);
   }, [requestedInvoiceId, rows, selected?.id]);
