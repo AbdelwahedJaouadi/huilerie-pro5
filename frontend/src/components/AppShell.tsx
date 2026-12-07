@@ -137,7 +137,7 @@ function CommercialHeaderMenu({ lang }: { lang: string }) {
     { label: ar ? "المشتريات" : "Achats", tab: "procurement" },
     { label: ar ? "الإنتاج" : "Production", tab: "production" },
     { label: ar ? "التحويلات" : "Transferts", tab: "transfers" },
-    { label: ar ? "المبيعات والفواتير" : "Ventes/Factures", tab: "sales" },
+    { label: ar ? "المبيعات" : "Ventes", tab: "sales" },
     { label: ar ? "المحاسبة" : "Comptabilité", tab: "accounting" },
   ];
   return (
