@@ -124,6 +124,7 @@ export default function FacturesCommun() {
     else navigate("/commercial?tab=factures&invoice_id=" + encodeURIComponent(row.rawId) + "&invoice_action=" + action);
   };
   return <div className="space-y-4">
+    <ClientAccounts />
     <section className="rounded-2xl border border-blue-200 bg-white p-4 shadow-sm">
       <div className="mb-3 flex items-center gap-2"><FileText className="size-5 text-emerald-700"/><h2 className="text-lg font-bold">{ar ? "الفواتير الموحّدة" : "Factures communes"}</h2></div>
       <div className="grid gap-3 md:grid-cols-4">
@@ -149,6 +150,5 @@ export default function FacturesCommun() {
       </tr>)}</tbody></table>
       {!filtered.length && <p className="p-8 text-center text-stone-500">{labels.none}</p>}
     </div>}
-    <ClientAccounts />
   </div>;
 }
