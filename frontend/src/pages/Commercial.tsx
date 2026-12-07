@@ -285,6 +285,7 @@ export default function Commercial({ embeddedStockView }: { embeddedStockView?: 
   const [supplierPaymentNotes, setSupplierPaymentNotes] = useState("");
   const [selectedBuyerId, setSelectedBuyerId] = useState("");
   const [buyerInvoiceToOpen, setBuyerInvoiceToOpen] = useState(() => searchParams.get("invoice_id") || "");
+  const [buyerInvoiceAction] = useState(() => searchParams.get("invoice_action") || "");
   const [buyerSearch, setBuyerSearch] = useState("");
   const [showBuyerForm, setShowBuyerForm] = useState(false);
   const [purchaseSupplierId, setPurchaseSupplierId] = useState("");
@@ -3434,7 +3435,7 @@ export default function Commercial({ embeddedStockView }: { embeddedStockView?: 
         </div>
       </div>}
 
-      {tab === "sales" && salesView === "invoices" && ready && <CommercialFactures initialInvoiceId={buyerInvoiceToOpen} />}
+      {tab === "sales" && salesView === "invoices" && ready && <CommercialFactures initialInvoiceId={buyerInvoiceToOpen} initialInvoiceAction={buyerInvoiceAction} />}
 
       {tab === "sales" && salesView === "sales" && <div className="space-y-4">
         {isAdmin && <Card><CardHeader><CardTitle>{salesText.createSale}</CardTitle><CardDescription>{saleTankOptions.length ? salesText.saleDraftHint : salesText.noEligibleOil}</CardDescription></CardHeader><CardContent>
