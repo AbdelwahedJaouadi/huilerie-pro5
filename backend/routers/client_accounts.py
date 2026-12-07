@@ -163,7 +163,8 @@ async def search_client_accounts(q: str = Query(default="", max_length=120), _: 
             {"$or": [{"phone": rx}, {"name": rx}, {"contact_name": rx}]},
             {"_id": 0, "id": 1, "phone": 1, "name": 1},
         ).sort("name", 1):
-            add_client(buyer.get("phone"), buyer.get("name"), buyer_id=buyer.get("id"))
+            if await db.commercial_sales_invoices.count_documents({"buyer_id": buyer.get("id")}):
+                add_client(buyer.get("phone"), buyer.get("name"), buyer_id=buyer.get("id"))
 
         # Also find buyers by commercial invoice/sale document number.
         async for invoice in db.commercial_sales_invoices.find(
