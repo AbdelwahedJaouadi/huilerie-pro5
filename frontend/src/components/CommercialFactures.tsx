@@ -126,13 +126,13 @@ export default function CommercialFactures({ initialInvoiceId = "", initialInvoi
   const [paymentTreasuryAccountId, setPaymentTreasuryAccountId] = useState("");
   const qc = useQueryClient();
   const labels = ar ? {
-    title: "فواتير التسيير التجاري", subtitle: "فواتير وحسابات عملاء GS مستقلة عن التطبيق العادي",
+    title: initialInvoiceId ? "الفواتير" : "فواتير التسيير التجاري", subtitle: initialInvoiceId ? "الفاتورة المحددة" : "فواتير وحسابات عملاء GS مستقلة عن التطبيق العادي",
     invoices: "الفواتير", statement: "كشف حساب العملاء", global: "الفواتير الإجمالية للعملاء",
     buyer: "العميل", choose: "اختر العميل",
     number: "رقم الفاتورة", date: "التاريخ", code: "كود التتبع", quantity: "الكمية (لتر)", unit: "السعر للوحدة/لتر", total: "الإجمالي", paid: "المدفوع", credited: "التخفيضات/الإشعارات الدائنة", balance: "المتبقي", status: "حالة الدفع", account: "حساب الخزينة",
     from: "من", to: "إلى", print: "طباعة / PDF", actions: "الإجراءات", editInvoice: "تعديل الفاتورة", newPayment: "مبلغ الدفعة الجديدة (د.ت)", paymentDate: "تاريخ الدفع", paymentMethod: "طريقة الدفع", reference: "المرجع", save: "حفظ الدفعة", cancel: "إلغاء", opening: "الرصيد الافتتاحي", debit: "مدين", credit: "دائن", operation: "العملية", final: "الرصيد النهائي", payment: "دفعة", reversal: "عكس دفعة", creditNote: "إشعار دائن", creditApply: "تخصيص رصيد دائن (للعلم فقط)", noRows: "لا توجد بيانات", noBuyer: "اختر عميلاً لعرض حسابه", loading: "جار تحميل البيانات…", gross: "إجمالي الفواتير", outstanding: "إجمالي الديون", count: "عدد الفواتير", note: "كشف الحساب يحسب الإشعارات الدائنة مرة واحدة فقط؛ تخصيص الرصيد الدائن لا يُحتسب كدفعة ثانية.", all: "كل العملاء", statusFilter: "تصفية حسب حالة الدفع", allStatuses: "كل الحالات", unpaid: "غير مدفوعة", partial: "مدفوعة جزئياً", paidStatus: "مدفوعة", creditedStatus: "مغطاة بإشعار دائن"
   } : {
-    title: "Factures — Gestion Commerciale", subtitle: "Factures et comptes clients GS, séparés de l’application Oro Verde",
+    title: initialInvoiceId ? "Factures" : "Factures — Gestion Commerciale", subtitle: initialInvoiceId ? "Facture sélectionnée" : "Factures et comptes clients GS, séparés de l’application Oro Verde",
     invoices: "Factures", statement: "Relevé de compte clients", global: "Factures globales clients",
     buyer: "Client", choose: "Choisir un client",
     number: "N° facture", date: "Date", code: "Code de traçabilité", quantity: "Quantité (L)", unit: "Prix unitaire/L", total: "Total", paid: "Payé", credited: "Avoirs", balance: "Reste dû", status: "Paiement", account: "Compte de trésorerie",
