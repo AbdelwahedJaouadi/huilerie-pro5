@@ -109,6 +109,9 @@ export default function FacturesCommun() {
   const loading = traditional.isPending || gsInvoices.isPending || buyersQuery.isPending;
   const failed = traditional.isError || gsInvoices.isError || buyersQuery.isError;
   const money = (v: number) => fmtMoney(v);
+  const totalInvoiced = filtered.reduce((sum, row) => sum + row.total, 0);
+  const totalPaid = filtered.reduce((sum, row) => sum + row.settled, 0);
+  const totalRemaining = filtered.reduce((sum, row) => sum + row.balance, 0);
   const statusLabel = (value: string) => {
     const v = value.toUpperCase();
     if (["PAID", "SETTLED"].includes(v)) return labels.paid;
