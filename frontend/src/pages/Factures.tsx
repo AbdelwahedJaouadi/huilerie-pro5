@@ -179,13 +179,13 @@ export default function Factures() {
   return <div className="min-h-full rounded-2xl bg-blue-50 p-2 sm:p-4">
     <div className="no-print">
       <PageHeader title={t("factures")} sub={t("invoice_sub")} accent="bg-emerald-600"/>
-      {admin && <ClientAccounts />}
       <div className="mt-3 flex flex-wrap gap-2 rounded-xl border border-blue-200 bg-white p-2">
         <Button size="sm" variant={activeTab === "original" ? "default" : "outline"} onClick={() => setActiveTab("original")}>{lang === "ar" ? "Factures Oro Verde" : "Factures Oro Verde"}</Button>
         <Button size="sm" variant={activeTab === "commun" ? "default" : "outline"} onClick={() => setActiveTab("commun")}>{lang === "ar" ? "Factures commun" : "Factures commun"}</Button>
       </div>
     </div>
     {activeTab === "commun" ? <FacturesCommun /> : <>
+    {admin && <ClientAccounts />}
     <div className="no-print mb-5 flex justify-start rounded-2xl border bg-white p-4">
       <div className="w-full max-w-sm space-y-2">
         <Label>{t("invoice_status")}</Label>
