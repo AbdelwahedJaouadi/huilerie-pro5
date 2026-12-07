@@ -13,6 +13,7 @@ import { useMe } from "@/lib/useMe";
 import { PageHeader } from "@/components/shared";
 import ClientAccounts from "@/components/ClientAccounts";
 import FacturesCommun from "@/components/FacturesCommun";
+import CommercialFactures from "@/components/CommercialFactures";
 
 function formatTariffPrice(value: string | number): string {
   const normalized = String(value).trim().replace(/[\s\u00A0\u202F]/g, "").replace(",", ".");
@@ -116,6 +117,7 @@ export default function Factures() {
   const { errMsg, t, lang } = useI18n();
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedInvoiceId = searchParams.get("invoice_id");
+  const requestedGsInvoiceId = searchParams.get("gs_invoice_id");
   const admin = useMe().data?.role === "admin";
   const qc = useQueryClient();
   const [q, setQ] = useState("");
@@ -191,6 +193,7 @@ export default function Factures() {
   const currentLoad = loads.find(l=>l.id===loadId);
   const money = (n:number)=>fmtMoney(n);
   const print = (invoice:Invoice)=>{setSelected(invoice);window.setTimeout(()=>window.print(),100);};
+  if (requestedGsInvoiceId) return <CommercialFactures initialInvoiceId={requestedGsInvoiceId} />;
   return <div className="min-h-full rounded-2xl bg-blue-50 p-2 sm:p-4">
     {requestedInvoiceId ? <>
     <div className="no-print"><PageHeader title={t("factures")} sub={t("invoice_sub")} accent="bg-emerald-600"/></div>
