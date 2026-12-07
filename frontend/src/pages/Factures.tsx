@@ -120,7 +120,6 @@ export default function Factures() {
   const qc = useQueryClient();
   const [q, setQ] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
-  const [activeTab, setActiveTab] = useState<"original" | "commun">("original");
   const [loadId, setLoadId] = useState("");
   const [paid, setPaid] = useState("0,000");
   const [editing, setEditing] = useState<Invoice | null>(null);
@@ -145,7 +144,6 @@ export default function Factures() {
     if (!requestedInvoiceId || !rows.length) return;
     const target = rows.find((invoice) => invoice.id === requestedInvoiceId);
     if (!target) return;
-    setActiveTab("original");
     if (requestedInvoiceAction === "edit" && admin) {
       setEditing(target); setEditPrice(formatTariffPrice(target.price_per_kg)); setEditPaid("0,000");
       setPaymentMethod("CASH"); setTreasuryAccountId(""); setPaymentReference("");
@@ -194,14 +192,8 @@ export default function Factures() {
   const money = (n:number)=>fmtMoney(n);
   const print = (invoice:Invoice)=>{setSelected(invoice);window.setTimeout(()=>window.print(),100);};
   return <div className="min-h-full rounded-2xl bg-blue-50 p-2 sm:p-4">
-    <div className="no-print">
-      <PageHeader title={t("factures")} sub={t("invoice_sub")} accent="bg-emerald-600"/>
-      <div className="mt-3 flex flex-wrap gap-2 rounded-xl border border-blue-200 bg-white p-2">
-        <Button size="sm" variant={activeTab === "original" ? "default" : "outline"} onClick={() => setActiveTab("original")}>{lang === "ar" ? "Factures Oro Verde" : "Factures Oro Verde"}</Button>
-        <Button size="sm" variant={activeTab === "commun" ? "default" : "outline"} onClick={() => setActiveTab("commun")}>{lang === "ar" ? "Factures commun" : "Factures commun"}</Button>
-      </div>
-    </div>
-    {activeTab === "commun" ? <FacturesCommun /> : <>
+    {requestedInvoiceId ? <>
+    <div className="no-print"><PageHeader title={t("factures")} sub={t("invoice_sub")} accent="bg-emerald-600"/></div>
     {admin && <ClientAccounts />}
     <div className="no-print mb-5 flex justify-start rounded-2xl border bg-white p-4">
       <div className="w-full max-w-sm space-y-2">
@@ -246,6 +238,6 @@ export default function Factures() {
       </article>
     </div>}
     <style>{`@media print { body * { visibility: hidden !important; } .invoice-print, .invoice-print * { visibility: visible !important; } .client-account-print, .client-account-print * { visibility: visible !important; } .invoice-print { position: absolute !important; inset: 0 !important; overflow: visible !important; padding: 0 !important; } .invoice-print article { max-width: none !important; width: 100% !important; margin: 0 !important; padding: 12mm !important; } .invoice-print table { font-size: 9pt !important; } .invoice-print th, .invoice-print td { font-size: 9pt !important; } .no-print { display: none !important; } }`}</style>
-    </>}
+    </> : <FacturesCommun />}
   </div>;
 }
