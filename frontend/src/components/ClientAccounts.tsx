@@ -50,7 +50,7 @@ export default function ClientAccounts() {
     invoice: "رقم الفاتورة", total: "الإجمالي", paid: "المدفوع", remaining: "المتبقي",
     cancelled: "ملغاة", noInvoice: "لا توجد فاتورة", cancelledNote: "الإلغاء بحد ذاته لا ينشئ حركة مالية",
     opening: "الرصيد الافتتاحي", debits: "مجموع المدين", credits: "مجموع الدائن",
-    balance: "الرصيد النهائي", operation: "العملية", debit: "مدين", credit: "دائن", documentDate: "التاريخ",
+    balance: "الرصيد النهائي", operation: "العملية", reference: "المرجع", debit: "مدين", credit: "دائن", documentDate: "التاريخ",
     noRows: "لا توجد بيانات في الفترة المحددة", legacy: "دفعة قديمة (إجمالي محفوظ دون تفاصيل)",
     cancellation: "إلغاء حمولة", customHint: "اختر تاريخ البداية والنهاية",
   } : {
@@ -63,7 +63,7 @@ export default function ClientAccounts() {
     invoice: "N° facture", total: "Total", paid: "Payé", remaining: "Reste",
     cancelled: "Annulée", noInvoice: "Sans facture", cancelledNote: "L’annulation seule ne crée pas d’écriture financière",
     opening: "Solde initial", debits: "Total débit", credits: "Total crédit",
-    balance: "Solde final", operation: "Opération", debit: "Débit", credit: "Crédit", documentDate: "Date",
+    balance: "Solde final", operation: "Opération", reference: "Référence", debit: "Débit", credit: "Crédit", documentDate: "Date",
     noRows: "Aucune donnée pour cette période", legacy: "Paiement historique (montant global sans détail)",
     cancellation: "Annulation chargement", customHint: "Choisissez les dates de début et de fin",
   };
@@ -215,7 +215,7 @@ export default function ClientAccounts() {
       </div>}
       {account.isFetching && client && <p className="py-5 text-center text-sm text-stone-500">{ar ? "جارٍ تحميل البيانات…" : "Chargement des données…"}</p>}
       {account.isError && client && <p className="py-5 text-center text-sm text-rose-600">{ar ? "تعذر تحميل كشف العميل." : "Impossible de charger le compte client."}</p>}
-      {data && <div className="client-account-print mt-5 space-y-4" dir={ar ? "rtl" : "ltr"}>
+      {data && <div className={`client-account-print mt-5 space-y-4 ${mode === "statement" ? "statement-print" : ""}`} dir={ar ? "rtl" : "ltr"}>
         <header className="border-b pb-4 text-left">
           <div className="flex items-start justify-between gap-4">
             <div className="flex min-w-0 items-start gap-3">
@@ -257,35 +257,45 @@ export default function ClientAccounts() {
           {!data.global_invoice.loads.length && <p className="py-6 text-center text-stone-500">{labels.noRows}</p>}
           <p className="text-xs text-stone-500">{labels.cancelledNote}</p>
         </> : <>
-          <div className="overflow-x-auto print:overflow-visible"><table className="w-full min-w-0 table-fixed border-collapse text-sm print:text-[8.5pt]">
-            <colgroup><col style={{width:"15%"}}/><col style={{width:"33%"}}/><col style={{width:"17%"}}/><col style={{width:"17%"}}/><col style={{width:"18%"}}/></colgroup>
-            <thead><tr className="bg-stone-100 print:bg-stone-100">{[labels.date,labels.operation,labels.debit,labels.credit,labels.balance].map(x=><th key={x} className="border p-2 text-start print:p-1">{x}</th>)}</tr></thead>
+          <div className="mb-5 grid grid-cols-3 gap-3">
+            <div className="rounded-lg border border-stone-200 p-3"><p className="text-xs text-stone-500">{labels.opening}</p><strong>{cash(data.statement.opening_balance)}</strong></div>
+            <div className="rounded-lg border border-stone-200 p-3"><p className="text-xs text-stone-500">{labels.debit}</p><strong>{cash(data.statement.debit_total)}</strong></div>
+            <div className="rounded-lg border border-stone-200 p-3"><p className="text-xs text-stone-500">{labels.credit}</p><strong>{cash(data.statement.credit_total)}</strong></div>
+          </div>
+          <div className="overflow-x-auto print:overflow-visible"><table className="w-full table-fixed border-collapse text-[7.5pt]">
+            <colgroup><col style={{width:"12%"}}/><col style={{width:"28%"}}/><col style={{width:"16%"}}/><col style={{width:"14%"}}/><col style={{width:"14%"}}/><col style={{width:"16%"}}/></colgroup>
+            <thead><tr className="bg-stone-100">{[labels.date,labels.operation,labels.reference,labels.debit,labels.credit,labels.balance].map(x=><th key={x} className="border border-stone-300 p-2 text-start">{x}</th>)}</tr></thead>
             <tbody>
-              {balanceRows.map((row)=><tr key={row.id} className="border-b">
-                <td className="break-words p-2 print:p-1">{fmtDateOnly(row.date)}</td><td className="break-words p-2 print:p-1">{row.label}{row.legacy_aggregate ? <small className="block text-amber-700">{labels.legacy}</small> : null}{row.informational && row.reason ? <small className="block">{row.reason}</small> : null}</td>
-                <td className="whitespace-nowrap p-2 print:p-1">{row.debit ? cash(row.debit) : "—"}</td><td className="whitespace-nowrap p-2 print:p-1">{row.credit ? cash(row.credit) : "—"}</td><td className="whitespace-nowrap p-2 font-semibold print:p-1">{row.informational ? "—" : cash(row.running)}</td>
+              <tr className="gs-print-row"><td className="border-b border-stone-200 p-2">—</td><td className="border-b border-stone-200 p-2">{labels.opening}</td><td className="border-b border-stone-200 p-2">—</td><td className="border-b border-stone-200 p-2">—</td><td className="border-b border-stone-200 p-2">—</td><td className="border-b border-stone-200 p-2 font-semibold">{cash(data.statement.opening_balance)}</td></tr>
+              {balanceRows.map((row)=><tr key={row.id} className="gs-print-row">
+                <td className="border-b border-stone-200 p-2">{fmtDateOnly(row.date)}</td>
+                <td className="border-b border-stone-200 p-2">{row.label}{row.legacy_aggregate ? <small className="block text-amber-700">{labels.legacy}</small> : null}{row.informational && row.reason ? <small className="block">{row.reason}</small> : null}</td>
+                <td className="border-b border-stone-200 p-2 font-mono">{row.load_code || "—"}</td>
+                <td className="border-b border-stone-200 p-2">{Number(row.debit) ? cash(row.debit) : "—"}</td>
+                <td className="border-b border-stone-200 p-2">{Number(row.credit) ? cash(row.credit) : "—"}</td>
+                <td className="border-b border-stone-200 p-2 font-semibold">{row.informational ? "—" : cash(row.running)}</td>
               </tr>)}
-              <tr className="border-t-2 bg-stone-50 font-bold">
-                <td className="whitespace-nowrap p-2 print:p-1">Total Final</td>
-                <td className="p-2 print:p-1"></td>
-                <td className="whitespace-nowrap p-2 print:p-1">{cash(data.statement.debit_total)}</td>
-                <td className="whitespace-nowrap p-2 print:p-1">{cash(data.statement.credit_total)}</td>
-                <td className="whitespace-nowrap p-2 print:p-1">{cash(data.statement.final_balance)}</td>
+              {!balanceRows.length && <tr><td colSpan={6} className="p-5 text-center">{labels.noRows}</td></tr>}
+              <tr className="border-t-2 border-stone-400 bg-stone-50 font-bold">
+                <td colSpan={3} className="p-2">{ar ? "المجموع النهائي" : "Total final"}</td>
+                <td className="p-2">{cash(data.statement.debit_total)}</td>
+                <td className="p-2">{cash(data.statement.credit_total)}</td>
+                <td className="p-2">{cash(data.statement.final_balance)}</td>
               </tr>
             </tbody>
           </table></div>
-          {!balanceRows.length && <p className="py-6 text-center text-stone-500">{labels.noRows}</p>}
         </>}
       </div>}
     </div>}
     <style>{`.global-invoice-print-only { display: none; }
+    @page { size: A4 portrait; margin: 5mm !important; }
     @media print {
       body * { visibility: hidden !important; }
       .client-account-print, .client-account-print * { visibility: visible !important; }
       .client-account-print { position: absolute !important; inset: 0 !important; width: 100% !important; margin: 0 !important; padding: 0 !important; background: white !important; }
       .client-account-no-print { display: none !important; }
-      .client-account-print table { width: 100% !important; min-width: 0 !important; table-layout: fixed !important; font-size: 7.5pt !important; } .client-account-print th, .client-account-print td { font-size: 7.5pt !important; }
-      .client-account-print th, .client-account-print td { overflow-wrap: anywhere !important; padding: 3px 4px !important; }
+      .client-account-print table { width: 100% !important; min-width: 0 !important; table-layout: fixed !important; font-size: 7.5pt !important; }
+      .client-account-print th, .client-account-print td { font-size: 7.5pt !important; overflow-wrap: anywhere !important; padding: 1px 2px !important; line-height: 1.1 !important; }
       .global-invoice-print-only { display: inline !important; }
       .global-invoice-hide-on-print { display: none !important; }
       .global-invoice-screen-only { display: none !important; }
@@ -298,7 +308,9 @@ export default function ClientAccounts() {
       .client-account-print .global-invoice-table col:nth-child(6) { width: 15% !important; }
       .client-account-print .global-invoice-table col:nth-child(7) { width: 16% !important; }
       .client-account-print .global-invoice-table col:nth-child(8) { width: 16% !important; }
-      .client-account-print tr { break-inside: avoid; }
+      .client-account-print tr, .client-account-print .gs-print-row { break-inside: avoid !important; page-break-inside: avoid !important; }
+      .client-account-print thead { display: table-header-group !important; }
+      .client-account-print tfoot { display: table-footer-group !important; }
       .client-account-print .print-mill-name { font-size: 9.5pt !important; line-height: 1.2 !important; }
       .client-account-print .print-client-name { font-size: 8pt !important; line-height: 1.2 !important; }
     }`}</style>
