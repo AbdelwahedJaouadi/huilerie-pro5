@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import { FileText, Search } from "lucide-react";
+import { FileText, Search, Pencil, Printer, Trash2 } from "lucide-react";
 import { apiGet } from "@/lib/api";
 import { fmtDate, fmtMoney, fmtNum, useI18n } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
@@ -89,7 +89,7 @@ export default function FacturesCommun() {
     credited: "مغطاة بإشعار دائن", from: "من", to: "إلى", number: "رقم الفاتورة",
     date: "التاريخ", client: "الحريف", load: "الحمولة", quantity: "الكمية (kg)",
     unit: "السعر الوحدوي/L", total: "الإجمالي", paidCol: "المدفوع", credits: "Avoirs",
-    balance: "المتبقي", state: "الحالة", actions: "الإجراءات", open: "فتح الأصل",
+    balance: "المتبقي", state: "الحالة", actions: "الإجراءات", open: "فتح الأصل", view: "عرض الفاتورة", edit: "تعديل الفاتورة", print: "طباعة الفاتورة", remove: "حذف الفاتورة",
     origin: "المصدر", loading: "جار تحميل الفواتير…", none: "لا توجد فواتير مطابقة",
     error: "تعذر تحميل بعض الفواتير. تحقق من الاتصال ثم أعد المحاولة.",
   } : {
@@ -98,7 +98,7 @@ export default function FacturesCommun() {
     credited: "Couverte par avoir", from: "Du", to: "Au", number: "N° facture",
     date: "Date", client: "Client", load: "Chargement", quantity: "Quantité (kg)",
     unit: "Prix unitaire/L", total: "Total", paidCol: "Payé", credits: "Avoirs",
-    balance: "Reste", state: "Statut", actions: "Actions", open: "Ouvrir l’original",
+    balance: "Reste", state: "Statut", actions: "Actions", open: "Ouvrir l’original", view: "Voir la facture", edit: "Modifier la facture", print: "Imprimer la facture", remove: "Supprimer la facture",
     origin: "Origine", loading: "Chargement des factures…", none: "Aucune facture correspondante",
     error: "Certaines factures n’ont pas pu être chargées. Vérifiez la connexion et actualisez.",
   };
@@ -132,7 +132,7 @@ export default function FacturesCommun() {
     {!loading && !failed && <div className="overflow-x-auto rounded-2xl border border-blue-200 bg-blue-50 shadow-sm">
       <table className="w-full min-w-[1250px] text-sm"><thead className="bg-blue-200 text-blue-950"><tr>{[labels.number,labels.date,labels.client,labels.load,labels.quantity,labels.unit,labels.total,labels.paidCol,labels.credits,labels.balance,labels.state,labels.origin,labels.actions].map(x=><th key={x} className="whitespace-nowrap p-3 text-left">{x}</th>)}</tr></thead>
       <tbody>{filtered.map(row=><tr key={row.id} className="border-t border-blue-200 hover:bg-blue-100">
-        <td className="whitespace-nowrap p-3 font-semibold">{row.number}</td><td className="whitespace-nowrap p-3">{fmtDate(row.date)}</td><td className="p-3">{row.client}</td><td className="p-3">{row.load}</td><td className="p-3 text-right">{fmtNum(row.quantity)}</td><td className="p-3 text-right">{money(row.unitPrice)}</td><td className="p-3 text-right font-semibold">{money(row.total)}</td><td className="p-3 text-right">{money(row.paid)}</td><td className="p-3 text-right">{row.source === "GS" ? money(row.credits) : "—"}</td><td className="p-3 text-right">{money(row.balance)}</td><td className="p-3">{statusLabel(row.status)}</td><td className="p-3"><span className={row.source === "GS" ? "rounded-full bg-violet-100 px-2 py-1 text-violet-800" : "rounded-full bg-emerald-100 px-2 py-1 text-emerald-800"}>{row.source}</span></td><td className="p-3"><Button size="sm" variant="outline" onClick={()=>openOriginal(row)}><FileText className="mr-1 size-4"/>{labels.open}</Button></td>
+        <td className="whitespace-nowrap p-3 font-semibold">{row.number}</td><td className="whitespace-nowrap p-3">{fmtDate(row.date)}</td><td className="p-3">{row.client}</td><td className="p-3">{row.load}</td><td className="p-3 text-right">{fmtNum(row.quantity)}</td><td className="p-3 text-right">{money(row.unitPrice)}</td><td className="p-3 text-right font-semibold">{money(row.total)}</td><td className="p-3 text-right">{money(row.paid)}</td><td className="p-3 text-right">{row.source === "GS" ? money(row.credits) : "—"}</td><td className="p-3 text-right">{money(row.balance)}</td><td className="p-3">{statusLabel(row.status)}</td><td className="p-3"><span className={row.source === "GS" ? "rounded-full bg-violet-100 px-2 py-1 text-violet-800" : "rounded-full bg-emerald-100 px-2 py-1 text-emerald-800"}>{row.source}</span></td><td className="p-3"><div className="flex items-center gap-1 whitespace-nowrap"><Button size="icon" variant="outline" title={labels.view} aria-label={labels.view} onClick={()=>openOriginal(row,"view")}><FileText className="size-4"/></Button><Button size="icon" variant="outline" title={labels.edit} aria-label={labels.edit} onClick={()=>openOriginal(row,"edit")}><Pencil className="size-4"/></Button><Button size="icon" className="border-0 bg-amber-600 text-white hover:bg-amber-700" title={labels.print} aria-label={labels.print} onClick={()=>openOriginal(row,"print")}><Printer className="size-4"/></Button>{row.source === "Oro Verde" && <Button size="icon" className="border-0 bg-rose-600 text-white hover:bg-rose-700" title={labels.remove} aria-label={labels.remove} onClick={()=>openOriginal(row,"delete")}><Trash2 className="size-4"/></Button>}</div></td>
       </tr>)}</tbody></table>
       {!filtered.length && <p className="p-8 text-center text-stone-500">{labels.none}</p>}
     </div>}
