@@ -184,8 +184,10 @@ export default function Factures() {
         <Button size="sm" variant={activeTab === "commun" ? "default" : "outline"} onClick={() => setActiveTab("commun")}>{lang === "ar" ? "Factures commun" : "Factures commun"}</Button>
       </div>
     </div>
-    {activeTab === "commun" ? <FacturesCommun /> : <>
+    {activeTab === "commun" ? <>
     {admin && <ClientAccounts />}
+    <FacturesCommun />
+    </> : <>
     <div className="no-print mb-5 flex justify-start rounded-2xl border bg-white p-4">
       <div className="w-full max-w-sm space-y-2">
         <Label>{t("invoice_status")}</Label>
