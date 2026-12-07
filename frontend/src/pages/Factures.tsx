@@ -239,6 +239,6 @@ export default function Factures() {
       </article>
     </div>}
     <style>{`@media print { body * { visibility: hidden !important; } .invoice-print, .invoice-print * { visibility: visible !important; } .client-account-print, .client-account-print * { visibility: visible !important; } .invoice-print { position: absolute !important; inset: 0 !important; overflow: visible !important; padding: 0 !important; } .invoice-print article { max-width: none !important; width: 100% !important; margin: 0 !important; padding: 12mm !important; } .invoice-print table { font-size: 9pt !important; } .invoice-print th, .invoice-print td { font-size: 9pt !important; } .no-print { display: none !important; } }`}</style>
-    </> : <FacturesCommun initialGsInvoiceId={requestedGsInvoiceId ?? ""} initialGsInvoiceAction={searchParams.get("gs_invoice_action") ?? ""} />}
+    </> : <FacturesCommun initialGsInvoiceId={requestedGsInvoiceId ?? ""} />}
   </div>;
 }
