@@ -6,9 +6,9 @@ import { fmtDate, fmtMoney, fmtNum, useI18n } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-type ClientHit = { phone: string; client_name: string; codes: string[] };
+type ClientHit = { key: string; phone: string; client_name: string; codes: string[] };
 type LoadRow = {
-  day: string; code: string; client_name: string; olive_kg: number; oil_kg: number; variety?: string | null;
+  id: string; source_type?: "load" | "sale"; day: string; code: string; client_name: string; olive_kg: number; oil_kg: number; variety?: string | null;
   invoice_number: string | null; total: number; paid: number; balance: number;
   cancelled: boolean; cancel_reason: string; cancelled_at: string | null; has_invoice: boolean;
 };
@@ -59,7 +59,7 @@ export default function ClientAccounts() {
     search: "Rechercher par nom, téléphone ou code reçu", select: "Sélectionner le client",
     season: "Saison", all: "Toutes les saisons", custom: "Période personnalisée", from: "Du", to: "Au",
     print: "Imprimer / PDF", close: "Fermer", noClient: "Aucun client trouvé",
-    date: "Date", receipt: "N° reçu", olives: "Olives (kg)", varieties: "Variétés", oil: "Huile (Li)",
+    date: "Date", receipt: "N° reçu", olives: "Olives (kg)", varieties: "Variétés", oil: "Huile (Li) / vente (kg)",
     invoice: "N° facture", total: "Total", paid: "Payé", remaining: "Reste",
     cancelled: "Annulée", noInvoice: "Sans facture", cancelledNote: "L’annulation seule ne crée pas d’écriture financière",
     opening: "Solde initial", debits: "Total débit", credits: "Total crédit",
@@ -85,7 +85,7 @@ export default function ClientAccounts() {
     const params = new URLSearchParams();
     params.set("season", custom ? "all" : season);
     if (custom && start && end) { params.set("start", start); params.set("end", end); }
-    return `/client-accounts/${encodeURIComponent(client.phone)}?${params.toString()}`;
+    return `/client-accounts/${encodeURIComponent(client.key)}?${params.toString()}`;
   }, [client, season, custom, start, end]);
   const account = useQuery({
     queryKey: ["client-account", accountUrl],
@@ -134,7 +134,7 @@ export default function ClientAccounts() {
               data-testid="client-account-client-select"
             >
               <span className={client ? "truncate text-stone-900" : "truncate text-stone-400"}>
-                {client ? `${client.client_name} · ${client.phone}` : labels.select}
+                {client ? `${client.client_name}${client.phone ? ` · ${client.phone}` : ""}` : labels.select}
               </span>
               <span className="text-stone-400" aria-hidden="true">▾</span>
             </button>
@@ -158,8 +158,8 @@ export default function ClientAccounts() {
                     <button
                       type="button"
                       role="option"
-                      aria-selected={client?.phone === hit.phone}
-                      key={hit.phone}
+                      aria-selected={client?.key === hit.key}
+                      key={hit.key}
                       onPointerDown={(e) => {
                         // Select on pointer-down so mobile blur cannot close the list first.
                         e.preventDefault();
@@ -181,11 +181,11 @@ export default function ClientAccounts() {
                         setClientDropdownOpen(false);
                         setClientSearch("");
                       }}
-                      data-testid={`client-account-client-option-${hit.phone}`}
+                      data-testid={`client-account-client-option-${hit.key}`}
                       className="flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-emerald-50 focus:bg-emerald-50 focus:outline-none"
                     >
                       <span className="min-w-0 truncate font-medium text-stone-900">{hit.client_name || "—"}</span>
-                      <span className="shrink-0 text-xs text-stone-400" dir="ltr">{hit.phone}</span>
+                      {hit.phone ? <span className="shrink-0 text-xs text-stone-400" dir="ltr">{hit.phone}</span> : null}
                     </button>
                   )) : (
                     !searchQuery.isFetching && <p className="px-3 py-4 text-center text-sm text-stone-500">{labels.noClient}</p>
@@ -210,7 +210,7 @@ export default function ClientAccounts() {
         <p className="text-xs text-stone-500 sm:col-span-2">{labels.customHint}</p>
       </div>}
       {client && <div className="client-account-no-print mt-3 flex flex-wrap items-center gap-2 text-sm">
-        <span className="rounded-lg bg-stone-100 px-3 py-2 font-semibold">{client.client_name} · {client.phone}</span>
+        <span className="rounded-lg bg-stone-100 px-3 py-2 font-semibold">{client.client_name}{client.phone ? ` · ${client.phone}` : ""}</span>
         <Button size="sm" variant="outline" disabled={!canPrint} onClick={()=>window.print()}><Printer className="mr-2 size-4"/>{labels.print}</Button>
       </div>}
       {account.isFetching && client && <p className="py-5 text-center text-sm text-stone-500">{ar ? "جارٍ تحميل البيانات…" : "Chargement des données…"}</p>}
@@ -228,7 +228,7 @@ export default function ClientAccounts() {
             </div>
             <div className="shrink-0 text-right text-sm">
               <h3 className="text-lg font-bold">{mode === "global" ? labels.global : labels.statement}</h3>
-              <p className="print-client-name font-semibold">{data.client.client_name} · {data.client.phone}</p>
+              <p className="print-client-name font-semibold">{data.client.client_name}{data.client.phone ? ` · ${data.client.phone}` : ""}</p>
               <p className="text-xs text-stone-500">{labels.documentDate}: {new Date().toLocaleDateString("fr-FR", { timeZone: "Africa/Tunis", day: "2-digit", month: "2-digit", year: "numeric" })}</p>
               <p className="text-xs text-stone-500">{custom ? `${start} — ${end}` : season === "all" ? labels.all : season}</p>
             </div>
@@ -237,8 +237,8 @@ export default function ClientAccounts() {
         {mode === "global" ? <>
           <div className="overflow-x-auto"><table className="global-invoice-table w-full min-w-[720px] border-collapse text-sm"><colgroup>{Array.from({length:8},(_,i)=><col key={i}/>)}</colgroup>
             <thead><tr className="bg-stone-100">{[labels.date,labels.receipt,labels.olives,labels.oil,labels.invoice,labels.total,labels.paid,labels.remaining].map((x,i)=><th key={x} className={`border p-2 text-start ${i === 4 ? "global-invoice-hide-on-print" : ""}`}>{i === 1 ? <><span className="global-invoice-screen-only">{x}</span><span className="global-invoice-print-only">{labels.invoice}</span></> : i === 2 ? <><span className="global-invoice-screen-only">{x}</span><span className="global-invoice-print-only">{labels.varieties}</span></> : x}</th>)}</tr></thead>
-            <tbody>{data.global_invoice.loads.map((row)=> <tr key={row.code} className="border-b">
-              <td className="whitespace-nowrap p-2">{row.day}</td><td className="p-2 font-semibold"><span className="global-invoice-screen-only">{row.code}</span><span className="global-invoice-print-only">{row.invoice_number || labels.noInvoice}{row.cancelled ? <small className="block text-rose-600">{labels.cancelled}</small> : null}</span></td><td className="p-2"><span className="global-invoice-screen-only">{fmtNum(row.olive_kg)}</span><span className="global-invoice-print-only">{row.variety || "—"}</span></td><td className="p-2">{fmtNum(row.oil_kg)}</td>
+            <tbody>{data.global_invoice.loads.map((row)=> <tr key={`${row.source_type || "load"}:${row.id || row.code}`} className="border-b">
+              <td className="whitespace-nowrap p-2">{row.day}</td><td className="p-2 font-semibold"><span className="global-invoice-screen-only">{row.code}</span><span className="global-invoice-print-only">{row.invoice_number || labels.noInvoice}{row.cancelled ? <small className="block text-rose-600">{labels.cancelled}</small> : null}</span></td><td className="p-2"><span className="global-invoice-screen-only">{row.source_type === "sale" ? "—" : fmtNum(row.olive_kg)}</span><span className="global-invoice-print-only">{row.variety || "—"}</span></td><td className="p-2">{fmtNum(row.oil_kg)}{row.source_type === "sale" ? " kg" : ""}</td>
               <td className="p-2 global-invoice-hide-on-print">{row.invoice_number || labels.noInvoice}{row.cancelled ? <small className="block text-rose-600">{labels.cancelled}</small> : null}</td>
               <td className="p-2">{cash(row.total)}</td><td className="p-2">{cash(row.paid)}</td><td className="p-2">{cash(row.balance)}</td>
             </tr>)}
