@@ -246,9 +246,9 @@ export default function FacturesCommun({ initialGsInvoiceId = "" }: { initialGsI
       <div className="mt-8 space-y-3 rounded-xl border border-rose-200 bg-rose-50 p-4"><div className="flex justify-between"><strong>{ar ? "المجموع" : "Total"}</strong><strong>{money(Number(gsInvoiceForPrint.total_amount_dt ?? 0))}</strong></div><div className="flex justify-between"><strong>{ar ? "المدفوع" : "Payé"}</strong><strong>{money(Number(gsInvoiceForPrint.paid_amount_dt ?? 0))}</strong></div><div className="flex justify-between border-t pt-3 text-lg"><strong>{ar ? "الرصيد المتبقي" : "Reste dû"}</strong><strong>{money(Number(gsInvoiceForPrint.outstanding_amount_dt ?? 0))}</strong></div></div>
       <footer className="mt-16 border-t pt-4 text-center text-xs text-stone-500">{ar ? "شكراً على ثقتكم." : "Merci pour votre confiance."}</footer>
     </article>, document.body)}
-    {editingInvoiceId && gsInvoiceForEdit && <section className="rounded-2xl border border-emerald-200 bg-white p-4 shadow-sm">
+    {editingInvoiceId && gsInvoiceForEdit && <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) setEditingInvoiceId(""); }}><section role="dialog" aria-modal="true" aria-labelledby="gs-invoice-edit-title" className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-emerald-200 bg-white p-4 shadow-2xl">
       <div className="mb-3 flex items-center justify-between gap-3">
-        <h3 className="font-bold">{ar ? "تعديل الفاتورة / تسجيل دفعة" : "Modifier la facture / enregistrer un paiement"} · {gsInvoiceForEdit.document_number}</h3>
+        <h3 id="gs-invoice-edit-title" className="font-bold">{ar ? "تعديل الفاتورة / تسجيل دفعة" : "Modifier la facture / enregistrer un paiement"} · {gsInvoiceForEdit.document_number}</h3>
         <Button size="icon" variant="ghost" onClick={() => setEditingInvoiceId("")}><X className="size-4"/></Button>
       </div>
       <div className="mb-3 grid gap-3 rounded-xl bg-stone-50 p-3 text-sm sm:grid-cols-3">
@@ -265,7 +265,7 @@ export default function FacturesCommun({ initialGsInvoiceId = "" }: { initialGsI
         {paymentMethod !== "CASH" && <label className="grid gap-1 text-sm">{ar ? "المرجع" : "Référence"}<Input value={paymentReference} onChange={e=>setPaymentReference(e.target.value)}/></label>}
       </div>
       <div className="mt-4 flex justify-end gap-2"><Button variant="outline" onClick={()=>setEditingInvoiceId("")}>{ar ? "إلغاء" : "Annuler"}</Button><Button disabled={addPayment.isPending || !paymentAmount.trim() || !paymentDate || gsInvoiceForEdit.version == null || treasuryAccountsQuery.isPending || treasuryAccountsQuery.isError || (treasuryAccounts.length>0 && !paymentTreasuryAccountId)} onClick={()=>addPayment.mutate()}><Save className="mr-2 size-4"/>{addPayment.isPending ? (ar ? "جار الحفظ…" : "Enregistrement…") : (ar ? "حفظ الدفعة" : "Enregistrer le paiement")}</Button></div>
-    </section>}
+    </section></div>}
     <style>{".gs-invoice-print { display: none; } @page { size: A4 portrait; margin: 5mm !important; } @media print { body:has(.gs-invoice-print) > *:not(.gs-invoice-print) { display: none !important; } .gs-invoice-print, .gs-invoice-print * { visibility: visible !important; } .gs-invoice-print { display: block !important; position: absolute !important; inset: 0 auto auto 0 !important; width: 100% !important; max-width: none !important; margin: 0 !important; padding: 0 !important; border: 0 !important; background: white !important; color: #111 !important; } }"}</style>
     {selectedInvoiceId && rows.find(row => row.source === "GS" && row.rawId === selectedInvoiceId) && (() => {
       const invoice = rows.find(row => row.source === "GS" && row.rawId === selectedInvoiceId)!;
