@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useQuery } from "@tanstack/react-query";
 import { useMe } from "@/lib/useMe";
-import { BookOpenCheck, FileSpreadsheet, FileText, Printer, Search, Pencil, Save, X } from "lucide-react";
+import { BookOpenCheck, FileSpreadsheet, FileText, Printer, Pencil, Save, X } from "lucide-react";
 import { apiGet, apiPost } from "@/lib/api";
 import { parseTndInputToMillimes, tndInputToDinars } from "@/lib/commercial-money";
 import { fmtMoney, useI18n } from "@/lib/i18n";
@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { CodeBadge, StatCard } from "@/components/shared";
+import { CodeBadge } from "@/components/shared";
 
 type Row = Record<string, any>;
 type TreasuryAccount = { id: string; name: string; account_type: "CASH" | "BANK"; currency: "TND"; active: boolean };
@@ -113,7 +113,6 @@ export default function CommercialFactures({ initialInvoiceId = "", initialInvoi
   const [mode, setMode] = useState<Mode>("invoices");
   const [buyerId, setBuyerId] = useState("");
   const [paymentStatusFilter, setPaymentStatusFilter] = useState("");
-  const [search, setSearch] = useState("");
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
   const [selectedInvoiceId, setSelectedInvoiceId] = useState(initialInvoiceId);
@@ -129,13 +128,13 @@ export default function CommercialFactures({ initialInvoiceId = "", initialInvoi
   const labels = ar ? {
     title: "فواتير التسيير التجاري", subtitle: "فواتير وحسابات عملاء GS مستقلة عن التطبيق العادي",
     invoices: "الفواتير", statement: "كشف حساب العملاء", global: "الفواتير الإجمالية للعملاء",
-    buyer: "العميل", choose: "اختر العميل", search: "ابحث برقم الفاتورة أو العميل أو كود التتبع",
+    buyer: "العميل", choose: "اختر العميل",
     number: "رقم الفاتورة", date: "التاريخ", code: "كود التتبع", quantity: "الكمية (لتر)", unit: "السعر للوحدة/لتر", total: "الإجمالي", paid: "المدفوع", credited: "التخفيضات/الإشعارات الدائنة", balance: "المتبقي", status: "حالة الدفع", account: "حساب الخزينة",
     from: "من", to: "إلى", print: "طباعة / PDF", actions: "الإجراءات", editInvoice: "تعديل الفاتورة", newPayment: "مبلغ الدفعة الجديدة (د.ت)", paymentDate: "تاريخ الدفع", paymentMethod: "طريقة الدفع", reference: "المرجع", save: "حفظ الدفعة", cancel: "إلغاء", opening: "الرصيد الافتتاحي", debit: "مدين", credit: "دائن", operation: "العملية", final: "الرصيد النهائي", payment: "دفعة", reversal: "عكس دفعة", creditNote: "إشعار دائن", creditApply: "تخصيص رصيد دائن (للعلم فقط)", noRows: "لا توجد بيانات", noBuyer: "اختر عميلاً لعرض حسابه", loading: "جار تحميل البيانات…", gross: "إجمالي الفواتير", outstanding: "إجمالي الديون", count: "عدد الفواتير", note: "كشف الحساب يحسب الإشعارات الدائنة مرة واحدة فقط؛ تخصيص الرصيد الدائن لا يُحتسب كدفعة ثانية.", all: "كل العملاء", statusFilter: "تصفية حسب حالة الدفع", allStatuses: "كل الحالات", unpaid: "غير مدفوعة", partial: "مدفوعة جزئياً", paidStatus: "مدفوعة", creditedStatus: "مغطاة بإشعار دائن"
   } : {
     title: "Factures — Gestion Commerciale", subtitle: "Factures et comptes clients GS, séparés de l’application Oro Verde",
     invoices: "Factures", statement: "Relevé de compte clients", global: "Factures globales clients",
-    buyer: "Client", choose: "Choisir un client", search: "Rechercher facture, client ou code de traçabilité",
+    buyer: "Client", choose: "Choisir un client",
     number: "N° facture", date: "Date", code: "Code de traçabilité", quantity: "Quantité (L)", unit: "Prix unitaire/L", total: "Total", paid: "Payé", credited: "Avoirs", balance: "Reste dû", status: "Paiement", account: "Compte de trésorerie",
     from: "Du", to: "Au", print: "Imprimer / PDF", actions: "Actions", editInvoice: "Modifier la facture", newPayment: "Nouvelle somme payée (TND)", paymentDate: "Date du paiement", paymentMethod: "Mode de paiement", reference: "Référence", save: "Enregistrer le paiement", cancel: "Annuler", opening: "Solde initial", debit: "Débit", credit: "Crédit", operation: "Opération", final: "Solde final", payment: "Paiement", reversal: "Annulation paiement", creditNote: "Avoir", creditApply: "Affectation d’avoir (informatif)", noRows: "Aucune donnée", noBuyer: "Choisissez un client pour afficher son compte", loading: "Chargement…", gross: "Total facturé", outstanding: "Total restant dû", count: "Nombre de factures", note: "Les avoirs sont comptés une seule fois ; leur affectation n’est pas comptée comme un second paiement.", all: "Tous les clients", statusFilter: "Statut de paiement", allStatuses: "Tous les statuts", unpaid: "Impayée", partial: "Partielle", paidStatus: "Payée", creditedStatus: "Créditée"
   };
@@ -165,14 +164,12 @@ export default function CommercialFactures({ initialInvoiceId = "", initialInvoi
 
   const buyerInvoices = useMemo(() => invoices.filter(x => !buyerId || x.buyer_id === buyerId), [invoices, buyerId]);
   const filtered = useMemo(() => {
-    const q = search.trim().toLocaleLowerCase();
     return buyerInvoices.filter(x => {
       const buyer = buyers.find(b => b.id === x.buyer_id);
-      const text = [x.document_number, x.batch_code, buyer?.name, x.sale_id].join(" ").toLocaleLowerCase();
       const d = String(x.sale_date ?? x.created_at ?? "").slice(0, 10);
-      return (!q || text.includes(q)) && (!start || d >= start) && (!end || d <= end) && (!paymentStatusFilter || x.payment_status === paymentStatusFilter);
+      return (!start || d >= start) && (!end || d <= end) && (!paymentStatusFilter || x.payment_status === paymentStatusFilter);
     });
-  }, [buyerInvoices, buyers, search, start, end, paymentStatusFilter]);
+  }, [buyerInvoices, start, end, paymentStatusFilter]);
   const selectedBuyer = buyers.find(x => x.id === buyerId);
   const selectedInvoice = invoices.find(x => x.id === selectedInvoiceId);
   useEffect(() => {
@@ -319,16 +316,9 @@ export default function CommercialFactures({ initialInvoiceId = "", initialInvoi
         <div className="grid gap-2"><label className="grid gap-1 text-sm">{labels.buyer}<select className="h-10 rounded-lg border bg-background px-3" value={buyerId} onChange={e=>setBuyerId(e.target.value)}><option value="">{labels.all}</option>{buyers.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></label><label className="grid gap-1 text-sm">{labels.statusFilter}<select className="h-10 rounded-lg border bg-background px-3" value={paymentStatusFilter} onChange={e=>setPaymentStatusFilter(e.target.value)}><option value="">{labels.allStatuses}</option><option value="UNPAID">{labels.unpaid}</option><option value="PARTIALLY_PAID">{labels.partial}</option><option value="PAID">{labels.paidStatus}</option><option value="CREDITED">{labels.creditedStatus}</option></select></label></div>
         <label className="grid gap-1 text-sm">{labels.from}<Input type="date" value={start} onChange={e=>setStart(e.target.value)}/></label>
         <label className="grid gap-1 text-sm">{labels.to}<Input type="date" value={end} onChange={e=>setEnd(e.target.value)}/></label>
-        <label className="grid gap-1 text-sm">{labels.search}<Input value={search} onChange={e=>setSearch(e.target.value)} placeholder={labels.search}/></label>
         <div className="md:col-span-4 flex justify-end"><Button className="border-0 bg-amber-600 text-white shadow-sm hover:bg-amber-700" onClick={print}><Printer className="mr-2 size-4"/>{labels.print}</Button></div>
       </CardContent>
     </Card>
-    {mode !== "statement" && <div className="grid gap-3 sm:grid-cols-4">
-      <StatCard tone="sky" label={labels.count} value={filtered.length} icon={<FileText />} />
-      <StatCard tone="gold" label={labels.gross} value={money(totalGross)} icon={<FileSpreadsheet />} />
-      <StatCard tone="emerald" label={labels.paid} value={money(totalPaid)} icon={<BookOpenCheck />} />
-      <StatCard tone="rose" label={labels.outstanding} value={money(totalOutstanding)} icon={<FileText />} />
-    </div>}
     {mode === "statement" && !buyerId && <p className="rounded-xl border p-6 text-center text-muted-foreground">{labels.noBuyer}</p>}
     {mode === "statement" && buyerId && <Card className="print-area border-emerald-300 bg-emerald-50 shadow-sm">
       <CardHeader className="border-b border-emerald-100 bg-emerald-50/60"><CardTitle className="text-emerald-950">{labels.statement} — {selectedBuyer?.name}</CardTitle><CardDescription>{labels.note}</CardDescription></CardHeader>
