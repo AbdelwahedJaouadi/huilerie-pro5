@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { FileText, Search, Pencil, Printer, Trash2, FileSpreadsheet, BookOpenCheck } from "lucide-react";
@@ -18,7 +18,7 @@ type CombinedRow = {
   status: string; rawId: string;
 };
 
-export default function FacturesCommun({ initialGsInvoiceId = "", initialGsInvoiceAction = "" }: { initialGsInvoiceId?: string; initialGsInvoiceAction?: string }) {
+export default function FacturesCommun({ initialGsInvoiceId = "" }: { initialGsInvoiceId?: string }) {
   const { lang } = useI18n();
   const ar = lang === "ar";
   const admin = useMe().data?.role === "admin";
@@ -27,14 +27,6 @@ export default function FacturesCommun({ initialGsInvoiceId = "", initialGsInvoi
   const [status, setStatus] = useState("all");
   const [search, setSearch] = useState("");
   const [selectedInvoiceId, setSelectedInvoiceId] = useState(initialGsInvoiceId);
-  const initialActionHandled = useRef(false);
-  const [printRequestedInvoiceId, setPrintRequestedInvoiceId] = useState("");
-  const [editingInvoiceId, setEditingInvoiceId] = useState("");
-  const [paymentAmount, setPaymentAmount] = useState("");
-  const [paymentDate, setPaymentDate] = useState(new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Tunis" }));
-  const [paymentMethod, setPaymentMethod] = useState<"CASH" | "BANK_TRANSFER" | "CHEQUE">("CASH");
-  const [paymentReference, setPaymentReference] = useState("");
-  const [paymentTreasuryAccountId, setPaymentTreasuryAccountId] = useState("");
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
   const traditional = useQuery({
@@ -56,22 +48,10 @@ export default function FacturesCommun({ initialGsInvoiceId = "", initialGsInvoi
     },
   });
   useEffect(() => {
-    if (!initialGsInvoiceId || !gsInvoices.data?.length || initialActionHandled.current) return;
+    if (!initialGsInvoiceId || !gsInvoices.data?.length) return;
     const target = gsInvoices.data.find((invoice: AnyRow) => String(invoice.id) === initialGsInvoiceId);
-    if (!target) return;
-    initialActionHandled.current = true;
-    setSelectedInvoiceId(String(target.id));
-    if (initialGsInvoiceAction === "edit" && admin && Number(target.outstanding_amount_dt ?? 0) > 0) {
-      setEditingInvoiceId(String(target.id));
-      setPaymentAmount("");
-      setPaymentDate(new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Tunis" }));
-      setPaymentMethod("CASH");
-      setPaymentReference("");
-      setPaymentTreasuryAccountId("");
-    } else if (initialGsInvoiceAction === "print") {
-      setPrintRequestedInvoiceId(String(target.id));
-    }
-  }, [initialGsInvoiceId, initialGsInvoiceAction, gsInvoices.data, admin]);
+    if (target) setSelectedInvoiceId(String(target.id));
+  }, [initialGsInvoiceId, gsInvoices.data]);
   const rows = useMemo<CombinedRow[]>(() => {
     const ov = (traditional.data ?? []).map((x): CombinedRow => ({
       id: "ov:" + x.id, rawId: String(x.id), source: "Oro Verde",
@@ -133,14 +113,6 @@ export default function FacturesCommun({ initialGsInvoiceId = "", initialGsInvoi
     error: "Certaines factures n’ont pas pu être chargées. Vérifiez la connexion et actualisez.",
   };
   const loading = traditional.isPending || gsInvoices.isPending || buyersQuery.isPending;
-  useEffect(() => {
-    if (!printRequestedInvoiceId || selectedInvoiceId !== printRequestedInvoiceId) return;
-    const timer = window.setTimeout(() => {
-      window.print();
-      setPrintRequestedInvoiceId("");
-    }, 120);
-    return () => window.clearTimeout(timer);
-  }, [printRequestedInvoiceId, selectedInvoiceId]);
   const failed = traditional.isError || gsInvoices.isError || buyersQuery.isError;
   const money = (v: number) => fmtMoney(v);
   const totalInvoiced = filtered.reduce((sum, row) => sum + row.total, 0);
@@ -155,7 +127,7 @@ export default function FacturesCommun({ initialGsInvoiceId = "", initialGsInvoi
   };
   const openOriginal = (row: CombinedRow, action: "view" | "edit" | "print" | "delete" = "view") => {
     if (row.source === "Oro Verde") navigate("/factures?invoice_id=" + encodeURIComponent(row.rawId) + "&invoice_action=" + action);
-    else navigate("/factures?gs_invoice_id=" + encodeURIComponent(row.rawId) + "&gs_invoice_action=" + action);
+    else navigate("/commercial?tab=factures&invoice_id=" + encodeURIComponent(row.rawId) + "&invoice_action=" + action);
   };
   return <div className="space-y-4">
     <ClientAccounts />
@@ -184,5 +156,24 @@ export default function FacturesCommun({ initialGsInvoiceId = "", initialGsInvoi
       </tr>)}</tbody></table>
       {!filtered.length && <p className="p-8 text-center text-stone-500">{labels.none}</p>}
     </div>}
+    {selectedInvoiceId && rows.find(row => row.source === "GS" && row.rawId === selectedInvoiceId) && (() => {
+      const invoice = rows.find(row => row.source === "GS" && row.rawId === selectedInvoiceId)!;
+      return <section className="rounded-2xl border border-emerald-200 bg-white p-4 shadow-sm">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-bold text-emerald-900">{ar ? "الفاتورة المحددة" : "Facture sélectionnée"} · {invoice.number}</h3>
+          <span className="rounded-full bg-violet-100 px-3 py-1 text-sm font-semibold text-violet-800">{ar ? "بيع" : "Vente"}</span>
+        </div>
+        <div className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
+          <div><span className="text-stone-500">{labels.client}</span><p className="font-semibold">{invoice.client}</p></div>
+          <div><span className="text-stone-500">{labels.date}</span><p className="font-semibold">{fmtDate(invoice.date)}</p></div>
+          <div><span className="text-stone-500">{labels.load}</span><p className="font-semibold">{invoice.load}</p></div>
+          <div><span className="text-stone-500">{labels.quantity}</span><p className="font-semibold">{fmtNum(invoice.quantity)}</p></div>
+          <div><span className="text-stone-500">{labels.unit}</span><p className="font-semibold">{money(invoice.unitPrice)}</p></div>
+          <div><span className="text-stone-500">{labels.total}</span><p className="font-semibold">{money(invoice.total)}</p></div>
+          <div><span className="text-stone-500">{labels.paidCol}</span><p className="font-semibold text-emerald-700">{money(invoice.paid)}</p></div>
+          <div><span className="text-stone-500">{labels.balance}</span><p className="font-semibold text-rose-700">{money(invoice.balance)}</p></div>
+        </div>
+      </section>;
+    })()}
   </div>;
 }
