@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -106,7 +106,7 @@ const page = async <T,>(url: string): Promise<T[]> => {
   return Array.isArray(result) ? result : [];
 };
 
-export default function CommercialFactures({ initialInvoiceId = "" }: { initialInvoiceId?: string }) {
+export default function CommercialFactures({ initialInvoiceId = "", initialInvoiceAction = "" }: { initialInvoiceId?: string; initialInvoiceAction?: string }) {
   const { lang } = useI18n();
   const ar = lang === "ar";
   const isAdmin = useMe().data?.role === "admin";
@@ -117,6 +117,7 @@ export default function CommercialFactures({ initialInvoiceId = "" }: { initialI
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
   const [selectedInvoiceId, setSelectedInvoiceId] = useState(initialInvoiceId);
+  const initialActionHandled = useRef(false);
   const [printRequestedInvoiceId, setPrintRequestedInvoiceId] = useState("");
   const [editingInvoiceId, setEditingInvoiceId] = useState("");
   const [paymentAmount, setPaymentAmount] = useState("");
@@ -147,6 +148,21 @@ export default function CommercialFactures({ initialInvoiceId = "" }: { initialI
   const notesQuery = useQuery({ queryKey: ["commercial", "factures", "credit-notes"], queryFn: () => page<Row>("/commercial/v1/credit-notes?limit=500"), enabled: mode !== "invoices" });
   const buyers = buyersQuery.data ?? [];
   const invoices = invoicesQuery.data ?? [];
+  useEffect(() => {
+    if (!initialInvoiceId || !invoices.length || initialActionHandled.current) return;
+    const target = invoices.find(invoice => invoice.id === initialInvoiceId);
+    if (!target) return;
+    initialActionHandled.current = true;
+    setSelectedInvoiceId(target.id);
+    if (initialInvoiceAction === "edit" && isAdmin) {
+      setEditingInvoiceId(target.id); setPaymentAmount("");
+      setPaymentDate(new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Tunis" }));
+      setPaymentMethod("CASH"); setPaymentReference(""); setPaymentTreasuryAccountId("");
+    } else if (initialInvoiceAction === "print") {
+      setPrintRequestedInvoiceId(target.id);
+    }
+  }, [initialInvoiceId, initialInvoiceAction, invoices, isAdmin]);
+
   const buyerInvoices = useMemo(() => invoices.filter(x => !buyerId || x.buyer_id === buyerId), [invoices, buyerId]);
   const filtered = useMemo(() => {
     const q = search.trim().toLocaleLowerCase();
