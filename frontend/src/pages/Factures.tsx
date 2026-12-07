@@ -140,12 +140,29 @@ export default function Factures() {
     ? [...suitableAccounts, selectedTreasuryAccount]
     : suitableAccounts;
   const rows = invoices.data ?? [];
+  const requestedInvoiceAction = searchParams.get("invoice_action");
   useEffect(() => {
     if (!requestedInvoiceId || !rows.length) return;
-    setActiveTab("original");
     const target = rows.find((invoice) => invoice.id === requestedInvoiceId);
-    if (target && selected?.id !== target.id) setSelected(target);
-  }, [requestedInvoiceId, rows, selected?.id]);
+    if (!target) return;
+    setActiveTab("original");
+    if (requestedInvoiceAction === "edit" && admin) {
+      setEditing(target); setEditPrice(formatTariffPrice(target.price_per_kg)); setEditPaid("0,000");
+      setPaymentMethod("CASH"); setTreasuryAccountId(""); setPaymentReference("");
+    } else if (requestedInvoiceAction === "print") {
+      print(target);
+    } else if (requestedInvoiceAction === "delete" && admin) {
+      if (window.confirm(t("invoice_delete_confirm").replace("{number}", target.number))) remove.mutate(target.id);
+      else setSelected(target);
+    } else {
+      setSelected(target);
+    }
+    if (requestedInvoiceAction) {
+      const next = new URLSearchParams(searchParams);
+      next.delete("invoice_action");
+      setSearchParams(next, { replace: true });
+    }
+  }, [requestedInvoiceId, requestedInvoiceAction, rows]);
   const filteredRows = rows.filter(i => {
     const status = i.balance <= 0.005 ? "paid" : i.paid_amount > 0 ? "partial" : "pending";
     return statusFilter === "all" || status === statusFilter;
