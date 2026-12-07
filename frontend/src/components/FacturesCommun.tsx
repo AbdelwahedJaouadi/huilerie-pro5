@@ -112,9 +112,9 @@ export default function FacturesCommun() {
     if (v === "CREDITED") return labels.credited;
     return labels.unpaid;
   };
-  const openOriginal = (row: CombinedRow) => {
-    if (row.source === "Oro Verde") navigate("/factures?invoice_id=" + encodeURIComponent(row.rawId));
-    else navigate("/commercial?tab=factures&invoice_id=" + encodeURIComponent(row.rawId));
+  const openOriginal = (row: CombinedRow, action: "view" | "edit" | "print" | "delete" = "view") => {
+    if (row.source === "Oro Verde") navigate("/factures?invoice_id=" + encodeURIComponent(row.rawId) + "&invoice_action=" + action);
+    else navigate("/commercial?tab=factures&invoice_id=" + encodeURIComponent(row.rawId) + "&invoice_action=" + action);
   };
   return <div className="space-y-4">
     <section className="rounded-2xl border border-blue-200 bg-white p-4 shadow-sm">
