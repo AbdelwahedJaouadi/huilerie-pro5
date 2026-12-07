@@ -13,7 +13,7 @@ type LoadRow = {
   cancelled: boolean; cancel_reason: string; cancelled_at: string | null; has_invoice: boolean;
 };
 type LedgerRow = {
-  id: string; date: string; kind: "invoice" | "payment" | "cancellation"; label: string;
+  id: string; date: string; kind: "invoice" | "payment" | "payment_reversal" | "credit_note" | "cancellation"; label: string;
   debit: number; credit: number; load_code: string; season: string;
   informational: boolean; legacy_aggregate?: boolean; reason?: string;
 };
