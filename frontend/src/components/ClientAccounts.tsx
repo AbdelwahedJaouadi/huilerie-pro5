@@ -215,8 +215,8 @@ export default function ClientAccounts() {
       </div>}
       {account.isFetching && client && <p className="py-5 text-center text-sm text-stone-500">{ar ? "جارٍ تحميل البيانات…" : "Chargement des données…"}</p>}
       {account.isError && client && <p className="py-5 text-center text-sm text-rose-600">{ar ? "تعذر تحميل كشف العميل." : "Impossible de charger le compte client."}</p>}
-      {data && <div className={`client-account-print mt-5 space-y-4 ${mode === "statement" ? "statement-print" : ""}`} dir={ar ? "rtl" : "ltr"}>
-        <header className="border-b pb-4 text-left">
+      {data && <div className={`client-account-print mt-5 space-y-4 ${mode === "statement" ? "statement-print rounded-xl border border-emerald-300 bg-emerald-50 p-4 shadow-sm print-color-adjust-exact" : ""}`} dir={ar ? "rtl" : "ltr"}>
+        <header className={`border-b pb-4 text-left ${mode === "statement" ? "border-emerald-200" : ""}`}>
           <div className="flex items-start justify-between gap-4">
             <div className="flex min-w-0 items-start gap-3">
               {data.mill.mill_logo && <img src={data.mill.mill_logo} alt="Logo" className="max-h-16 max-w-24 object-contain"/>}
@@ -258,25 +258,25 @@ export default function ClientAccounts() {
           <p className="text-xs text-stone-500">{labels.cancelledNote}</p>
         </> : <>
           <div className="mb-5 grid grid-cols-3 gap-3">
-            <div className="rounded-lg border border-stone-200 p-3"><p className="text-xs text-stone-500">{labels.opening}</p><strong>{cash(data.statement.opening_balance)}</strong></div>
-            <div className="rounded-lg border border-stone-200 p-3"><p className="text-xs text-stone-500">{labels.debit}</p><strong>{cash(data.statement.debit_total)}</strong></div>
-            <div className="rounded-lg border border-stone-200 p-3"><p className="text-xs text-stone-500">{labels.credit}</p><strong>{cash(data.statement.credit_total)}</strong></div>
+            <div className="rounded-lg border border-indigo-300 bg-indigo-100 p-3 text-indigo-950 print-color-adjust-exact"><p className="text-xs font-semibold text-indigo-800">{labels.opening}</p><strong className="text-lg">{cash(data.statement.opening_balance)}</strong></div>
+            <div className="rounded-lg border border-rose-300 bg-rose-100 p-3 text-rose-950 print-color-adjust-exact"><p className="text-xs font-semibold text-rose-800">{labels.debit}</p><strong className="text-lg">{cash(data.statement.debit_total)}</strong></div>
+            <div className="rounded-lg border border-emerald-300 bg-emerald-100 p-3 text-emerald-950 print-color-adjust-exact"><p className="text-xs font-semibold text-emerald-800">{labels.credit}</p><strong className="text-lg">{cash(data.statement.credit_total)}</strong></div>
           </div>
           <div className="overflow-x-auto print:overflow-visible"><table className="w-full table-fixed border-collapse text-[7.5pt]">
             <colgroup><col style={{width:"12%"}}/><col style={{width:"28%"}}/><col style={{width:"16%"}}/><col style={{width:"14%"}}/><col style={{width:"14%"}}/><col style={{width:"16%"}}/></colgroup>
-            <thead><tr className="bg-stone-100">{[labels.date,labels.operation,labels.reference,labels.debit,labels.credit,labels.balance].map(x=><th key={x} className="border border-stone-300 p-2 text-start">{x}</th>)}</tr></thead>
+            <thead><tr className="bg-emerald-100 text-emerald-950 print-color-adjust-exact">{[labels.date,labels.operation,labels.reference,labels.debit,labels.credit,labels.balance].map(x=><th key={x} className="border border-emerald-200 p-2 text-start">{x}</th>)}</tr></thead>
             <tbody>
               <tr className="gs-print-row"><td className="border-b border-stone-200 p-2">—</td><td className="border-b border-stone-200 p-2">{labels.opening}</td><td className="border-b border-stone-200 p-2">—</td><td className="border-b border-stone-200 p-2">—</td><td className="border-b border-stone-200 p-2">—</td><td className="border-b border-stone-200 p-2 font-semibold">{cash(data.statement.opening_balance)}</td></tr>
               {balanceRows.map((row)=><tr key={row.id} className="gs-print-row">
                 <td className="border-b border-stone-200 p-2">{fmtDateOnly(row.date)}</td>
                 <td className="border-b border-stone-200 p-2">{row.label}{row.legacy_aggregate ? <small className="block text-amber-700">{labels.legacy}</small> : null}{row.informational && row.reason ? <small className="block">{row.reason}</small> : null}</td>
                 <td className="border-b border-stone-200 p-2 font-mono">{row.load_code || "—"}</td>
-                <td className="border-b border-stone-200 p-2">{Number(row.debit) ? cash(row.debit) : "—"}</td>
-                <td className="border-b border-stone-200 p-2">{Number(row.credit) ? cash(row.credit) : "—"}</td>
-                <td className="border-b border-stone-200 p-2 font-semibold">{row.informational ? "—" : cash(row.running)}</td>
+                <td className="border-b border-stone-200 p-2 font-medium text-rose-700">{Number(row.debit) ? cash(row.debit) : "—"}</td>
+                <td className="border-b border-stone-200 p-2 font-medium text-emerald-700">{Number(row.credit) ? cash(row.credit) : "—"}</td>
+                <td className="border-b border-stone-200 p-2 font-semibold text-indigo-900">{row.informational ? "—" : cash(row.running)}</td>
               </tr>)}
               {!balanceRows.length && <tr><td colSpan={6} className="p-5 text-center">{labels.noRows}</td></tr>}
-              <tr className="border-t-2 border-stone-400 bg-stone-50 font-bold">
+              <tr className="border-t-2 border-emerald-400 bg-emerald-100 font-bold text-emerald-950 print-color-adjust-exact">
                 <td colSpan={3} className="p-2">{ar ? "المجموع النهائي" : "Total final"}</td>
                 <td className="p-2">{cash(data.statement.debit_total)}</td>
                 <td className="p-2">{cash(data.statement.credit_total)}</td>
@@ -295,7 +295,7 @@ export default function ClientAccounts() {
       .client-account-print { position: absolute !important; inset: 0 !important; width: 100% !important; margin: 0 !important; padding: 0 !important; background: white !important; }
       .client-account-no-print { display: none !important; }
       .client-account-print table { width: 100% !important; min-width: 0 !important; table-layout: fixed !important; font-size: 7.5pt !important; }
-      .client-account-print th, .client-account-print td { font-size: 7.5pt !important; overflow-wrap: anywhere !important; padding: 1px 2px !important; line-height: 1.1 !important; }
+      .client-account-print th, .client-account-print td { font-size: 7.5pt !important; overflow-wrap: anywhere !important; padding: 1px 2px !important; line-height: 1.1 !important; }\n      .client-account-print.statement-print { print-color-adjust: exact !important; -webkit-print-color-adjust: exact !important; }
       .global-invoice-print-only { display: inline !important; }
       .global-invoice-hide-on-print { display: none !important; }
       .global-invoice-screen-only { display: none !important; }
