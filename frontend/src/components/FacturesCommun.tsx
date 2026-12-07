@@ -190,6 +190,16 @@ export default function FacturesCommun({ initialGsInvoiceId = "" }: { initialGsI
     return labels.unpaid;
   };
   const openOriginal = (row: CombinedRow, action: "view" | "edit" | "print" | "delete" = "view") => {
+    if (row.source === "GS" && action === "edit") {
+      setSelectedInvoiceId(row.rawId);
+      setEditingInvoiceId(row.rawId);
+      setPaymentAmount("");
+      setPaymentDate(new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Tunis" }));
+      setPaymentMethod("CASH");
+      setPaymentReference("");
+      setPaymentTreasuryAccountId("");
+      return;
+    }
     if (action === "view" && row.source === "GS") {
       setSelectedInvoiceId(row.rawId);
       return;
