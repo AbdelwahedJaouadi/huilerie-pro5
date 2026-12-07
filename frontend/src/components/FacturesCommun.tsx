@@ -7,6 +7,7 @@ import { fmtDate, fmtMoney, fmtNum, useI18n } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import ClientAccounts from "@/components/ClientAccounts";
+import { useMe } from "@/lib/useMe";
 
 type AnyRow = Record<string, any>;
 type CombinedRow = {
@@ -19,6 +20,7 @@ type CombinedRow = {
 export default function FacturesCommun() {
   const { lang } = useI18n();
   const ar = lang === "ar";
+  const admin = useMe().data?.role === "admin";
   const navigate = useNavigate();
   const [source, setSource] = useState("all");
   const [status, setStatus] = useState("all");
@@ -132,7 +134,7 @@ export default function FacturesCommun() {
     {!loading && !failed && <div className="overflow-x-auto rounded-2xl border border-blue-200 bg-blue-50 shadow-sm">
       <table className="w-full min-w-[1250px] text-sm"><thead className="bg-blue-200 text-blue-950"><tr>{[labels.number,labels.date,labels.client,labels.load,labels.quantity,labels.unit,labels.total,labels.paidCol,labels.credits,labels.balance,labels.state,labels.origin,labels.actions].map(x=><th key={x} className="whitespace-nowrap p-3 text-left">{x}</th>)}</tr></thead>
       <tbody>{filtered.map(row=><tr key={row.id} className="border-t border-blue-200 hover:bg-blue-100">
-        <td className="whitespace-nowrap p-3 font-semibold">{row.number}</td><td className="whitespace-nowrap p-3">{fmtDate(row.date)}</td><td className="p-3">{row.client}</td><td className="p-3">{row.load}</td><td className="p-3 text-right">{fmtNum(row.quantity)}</td><td className="p-3 text-right">{money(row.unitPrice)}</td><td className="p-3 text-right font-semibold">{money(row.total)}</td><td className="p-3 text-right">{money(row.paid)}</td><td className="p-3 text-right">{row.source === "GS" ? money(row.credits) : "—"}</td><td className="p-3 text-right">{money(row.balance)}</td><td className="p-3">{statusLabel(row.status)}</td><td className="p-3"><span className={row.source === "GS" ? "rounded-full bg-violet-100 px-2 py-1 text-violet-800" : "rounded-full bg-emerald-100 px-2 py-1 text-emerald-800"}>{row.source}</span></td><td className="p-3"><div className="flex items-center gap-1 whitespace-nowrap"><Button size="icon" variant="outline" title={labels.view} aria-label={labels.view} onClick={()=>openOriginal(row,"view")}><FileText className="size-4"/></Button><Button size="icon" variant="outline" title={labels.edit} aria-label={labels.edit} onClick={()=>openOriginal(row,"edit")}><Pencil className="size-4"/></Button><Button size="icon" className="border-0 bg-amber-600 text-white hover:bg-amber-700" title={labels.print} aria-label={labels.print} onClick={()=>openOriginal(row,"print")}><Printer className="size-4"/></Button>{row.source === "Oro Verde" && <Button size="icon" className="border-0 bg-rose-600 text-white hover:bg-rose-700" title={labels.remove} aria-label={labels.remove} onClick={()=>openOriginal(row,"delete")}><Trash2 className="size-4"/></Button>}</div></td>
+        <td className="whitespace-nowrap p-3 font-semibold">{row.number}</td><td className="whitespace-nowrap p-3">{fmtDate(row.date)}</td><td className="p-3">{row.client}</td><td className="p-3">{row.load}</td><td className="p-3 text-right">{fmtNum(row.quantity)}</td><td className="p-3 text-right">{money(row.unitPrice)}</td><td className="p-3 text-right font-semibold">{money(row.total)}</td><td className="p-3 text-right">{money(row.paid)}</td><td className="p-3 text-right">{row.source === "GS" ? money(row.credits) : "—"}</td><td className="p-3 text-right">{money(row.balance)}</td><td className="p-3">{statusLabel(row.status)}</td><td className="p-3"><span className={row.source === "GS" ? "rounded-full bg-violet-100 px-2 py-1 text-violet-800" : "rounded-full bg-emerald-100 px-2 py-1 text-emerald-800"}>{row.source}</span></td><td className="p-3"><div className="flex items-center gap-1 whitespace-nowrap"><Button size="icon" variant="outline" title={labels.view} aria-label={labels.view} onClick={()=>openOriginal(row,"view")}><FileText className="size-4"/></Button>{admin && <Button size="icon" variant="outline" title={labels.edit} aria-label={labels.edit} onClick={()=>openOriginal(row,"edit")}><Pencil className="size-4"/></Button>}<Button size="icon" className="border-0 bg-amber-600 text-white hover:bg-amber-700" title={labels.print} aria-label={labels.print} onClick={()=>openOriginal(row,"print")}><Printer className="size-4"/></Button>{row.source === "Oro Verde" && admin && <Button size="icon" className="border-0 bg-rose-600 text-white hover:bg-rose-700" title={labels.remove} aria-label={labels.remove} onClick={()=>openOriginal(row,"delete")}><Trash2 className="size-4"/></Button>}</div></td>
       </tr>)}</tbody></table>
       {!filtered.length && <p className="p-8 text-center text-stone-500">{labels.none}</p>}
     </div>}
