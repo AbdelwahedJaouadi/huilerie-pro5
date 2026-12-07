@@ -125,7 +125,7 @@ export default function FacturesCommun() {
   };
   return <div className="space-y-4">
     <section className="rounded-2xl border border-blue-200 bg-white p-4 shadow-sm">
-      <div className="mb-3 flex items-center gap-2"><FileText className="size-5 text-emerald-700"/><h2 className="text-lg font-bold">{ar ? "الفواتير الموحّدة" : "Factures communes — Oro Verde + GS"}</h2></div>
+      <div className="mb-3 flex items-center gap-2"><FileText className="size-5 text-emerald-700"/><h2 className="text-lg font-bold">{ar ? "الفواتير الموحّدة" : "Factures communes"}</h2></div>
       <div className="grid gap-3 md:grid-cols-4">
         <label className="grid gap-1 text-sm"><span>{labels.source}</span><select className="h-10 rounded-lg border bg-white px-3" value={source} onChange={e=>setSource(e.target.value)}><option value="all">{labels.all}</option><option value="Oro Verde">Oro Verde</option><option value="GS">GS</option></select></label>
         <label className="grid gap-1 text-sm"><span>{labels.status}</span><select className="h-10 rounded-lg border bg-white px-3" value={status} onChange={e=>setStatus(e.target.value)}><option value="all">{labels.all}</option><option value="unpaid">{labels.unpaid}</option><option value="partial">{labels.partial}</option><option value="paid">{labels.paid}</option><option value="credited">{labels.credited}</option></select></label>
