@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
-import { FileText, Search, Pencil, Printer, Trash2, FileSpreadsheet, BookOpenCheck } from "lucide-react";
-import { apiGet } from "@/lib/api";
+import { FileText, Search, Pencil, Printer, Trash2, FileSpreadsheet, BookOpenCheck, Save, X } from "lucide-react";
+import { apiGet, apiPost } from "@/lib/api";
+import { parseTndInputToMillimes, tndInputToDinars } from "@/lib/commercial-money";
 import { fmtDate, fmtMoney, fmtNum, useI18n } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,6 +13,7 @@ import { StatCard } from "@/components/shared";
 import { useMe } from "@/lib/useMe";
 
 type AnyRow = Record<string, any>;
+type TreasuryAccount = { id: string; name: string; account_type: "CASH" | "BANK"; currency: "TND"; active: boolean };
 type CombinedRow = {
   id: string; source: "Oro Verde" | "GS"; number: string; date: string;
   client: string; load: string; quantity: number; unitPrice: number;
@@ -27,6 +30,13 @@ export default function FacturesCommun({ initialGsInvoiceId = "" }: { initialGsI
   const [status, setStatus] = useState("all");
   const [search, setSearch] = useState("");
   const [selectedInvoiceId, setSelectedInvoiceId] = useState(initialGsInvoiceId);
+  const [editingInvoiceId, setEditingInvoiceId] = useState("");
+  const [paymentAmount, setPaymentAmount] = useState("");
+  const [paymentDate, setPaymentDate] = useState(new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Tunis" }));
+  const [paymentMethod, setPaymentMethod] = useState<"CASH" | "BANK_TRANSFER" | "CHEQUE">("CASH");
+  const [paymentReference, setPaymentReference] = useState("");
+  const [paymentTreasuryAccountId, setPaymentTreasuryAccountId] = useState("");
+  const qc = useQueryClient();
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
   const traditional = useQuery({
@@ -39,6 +49,12 @@ export default function FacturesCommun({ initialGsInvoiceId = "" }: { initialGsI
       const result = await apiGet<AnyRow[]>("/commercial/v1/sales-invoices?limit=500");
       return Array.isArray(result) ? result : [];
     },
+  });
+  const treasuryAccountsQuery = useQuery({
+    queryKey: ["accounting", "treasury", "accounts"],
+    queryFn: () => apiGet<{accounts: TreasuryAccount[]}>("/accounting/treasury/accounts"),
+    enabled: admin,
+    staleTime: 10000,
   });
   const buyersQuery = useQuery({
     queryKey: ["commercial", "factures", "buyers", "combined"],
@@ -112,6 +128,37 @@ export default function FacturesCommun({ initialGsInvoiceId = "" }: { initialGsI
     origin: "Origine", loading: "Chargement des factures…", none: "Aucune facture correspondante",
     error: "Certaines factures n’ont pas pu être chargées. Vérifiez la connexion et actualisez.",
   };
+  const gsInvoiceForEdit = (gsInvoices.data ?? []).find((x: AnyRow) => String(x.id) === editingInvoiceId);
+  const treasuryAccounts = treasuryAccountsQuery.data?.accounts ?? [];
+  const activeTreasuryAccounts = treasuryAccounts.filter(account => account.active);
+  const matchingTreasuryAccounts = activeTreasuryAccounts.filter(account => account.account_type === (paymentMethod === "CASH" ? "CASH" : "BANK"));
+  const addPayment = useMutation({
+    mutationFn: async () => {
+      if (!gsInvoiceForEdit) throw new Error("Invoice not found");
+      const millimes = parseTndInputToMillimes(paymentAmount);
+      if (!Number.isSafeInteger(millimes) || millimes <= 0) throw new Error(ar ? "أدخل مبلغاً بالدينار مع ثلاثة أرقام كحد أقصى بعد الفاصلة" : "Saisissez un montant en TND avec trois décimales au maximum");
+      const amount = tndInputToDinars(paymentAmount);
+      if (Number(amount) > Number(gsInvoiceForEdit.outstanding_amount_dt ?? 0)) throw new Error(ar ? "المبلغ يتجاوز الرصيد المتبقي" : "Le montant dépasse le reste dû");
+      if (treasuryAccountsQuery.isPending || treasuryAccountsQuery.isError) throw new Error(ar ? "تعذر التحقق من حسابات الخزينة" : "Impossible de vérifier les comptes de trésorerie");
+      if (treasuryAccounts.length > 0 && !paymentTreasuryAccountId) throw new Error(ar ? "اختر حساب الخزينة" : "Choisissez un compte de trésorerie");
+      if (paymentMethod !== "CASH" && !paymentReference.trim()) throw new Error(ar ? "المرجع مطلوب" : "La référence est obligatoire");
+      return apiPost<AnyRow>(`/commercial/v1/sales-invoices/${encodeURIComponent(gsInvoiceForEdit.id)}/payments`, {
+        payment_date: paymentDate, amount_dt: amount, method: paymentMethod,
+        reference: paymentReference.trim() || null, notes: null,
+        treasury_account_id: paymentTreasuryAccountId || null,
+        expected_invoice_version: Number(gsInvoiceForEdit.version), idempotency_key: crypto.randomUUID(),
+      });
+    },
+    onSuccess: () => {
+      toast.success(ar ? "تم تسجيل الدفعة وتحديث الفاتورة" : "Paiement enregistré et facture mise à jour");
+      setEditingInvoiceId(""); setPaymentAmount(""); setPaymentReference(""); setPaymentTreasuryAccountId("");
+      qc.invalidateQueries({ queryKey: ["commercial", "factures", "invoices"] });
+      qc.invalidateQueries({ queryKey: ["commercial", "factures", "invoices", "combined"] });
+      qc.invalidateQueries({ queryKey: ["commercial", "factures", "invoice-details"] });
+      qc.invalidateQueries({ queryKey: ["accounting", "treasury"] });
+    },
+    onError: (error: any) => toast.error(error?.message || (ar ? "تعذر تسجيل الدفعة" : "Impossible d’enregistrer le paiement")),
+  });
   const loading = traditional.isPending || gsInvoices.isPending || buyersQuery.isPending;
   const failed = traditional.isError || gsInvoices.isError || buyersQuery.isError;
   const money = (v: number) => fmtMoney(v);
@@ -160,6 +207,26 @@ export default function FacturesCommun({ initialGsInvoiceId = "" }: { initialGsI
       </tr>)}</tbody></table>
       {!filtered.length && <p className="p-8 text-center text-stone-500">{labels.none}</p>}
     </div>}
+    {editingInvoiceId && gsInvoiceForEdit && <section className="rounded-2xl border border-emerald-200 bg-white p-4 shadow-sm">
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <h3 className="font-bold">{ar ? "تعديل الفاتورة / تسجيل دفعة" : "Modifier la facture / enregistrer un paiement"} · {gsInvoiceForEdit.document_number}</h3>
+        <Button size="icon" variant="ghost" onClick={() => setEditingInvoiceId("")}><X className="size-4"/></Button>
+      </div>
+      <div className="mb-3 grid gap-3 rounded-xl bg-stone-50 p-3 text-sm sm:grid-cols-3">
+        <div>{ar ? "الحريف" : "Client"}<p className="font-semibold">{gsInvoiceForEdit.buyer_name ?? rows.find(r=>r.source==="GS"&&r.rawId===editingInvoiceId)?.client ?? "—"}</p></div>
+        <div>{ar ? "الإجمالي" : "Total"}<p className="font-semibold">{money(Number(gsInvoiceForEdit.total_amount_dt ?? 0))}</p></div>
+        <div>{ar ? "المتبقي" : "Reste dû"}<p className="font-semibold text-rose-700">{money(Number(gsInvoiceForEdit.outstanding_amount_dt ?? 0))}</p></div>
+      </div>
+      <p className="mb-3 text-sm text-stone-600">{ar ? "أدخل الدفعة الجديدة فقط؛ سيتم تحديث المدفوع والمتبقي تلقائياً." : "Saisissez uniquement le nouveau paiement ; le payé et le reste dû seront recalculés automatiquement."}</p>
+      <div className="grid gap-3 md:grid-cols-2">
+        <label className="grid gap-1 text-sm">{ar ? "مبلغ الدفعة الجديدة (د.ت)" : "Nouvelle somme payée (TND)"}<Input value={paymentAmount} onChange={e=>setPaymentAmount(e.target.value)} placeholder="0,000"/></label>
+        <label className="grid gap-1 text-sm">{ar ? "تاريخ الدفع" : "Date du paiement"}<Input type="date" value={paymentDate} onChange={e=>setPaymentDate(e.target.value)}/></label>
+        <label className="grid gap-1 text-sm">{ar ? "طريقة الدفع" : "Mode de paiement"}<select className="h-10 rounded-md border bg-white px-3" value={paymentMethod} onChange={e=>{setPaymentMethod(e.target.value as "CASH"|"BANK_TRANSFER"|"CHEQUE");setPaymentTreasuryAccountId("");}}><option value="CASH">{ar ? "نقدًا" : "Espèces"}</option><option value="BANK_TRANSFER">{ar ? "تحويل بنكي" : "Virement bancaire"}</option><option value="CHEQUE">{ar ? "صك" : "Chèque"}</option></select></label>
+        <label className="grid gap-1 text-sm">{ar ? "حساب الخزينة" : "Compte de trésorerie"}<select className="h-10 rounded-md border bg-white px-3" value={paymentTreasuryAccountId} onChange={e=>setPaymentTreasuryAccountId(e.target.value)} disabled={treasuryAccountsQuery.isPending || treasuryAccountsQuery.isError || matchingTreasuryAccounts.length===0}><option value="">{ar ? "اختر الحساب المناسب" : "Choisir le compte adapté"}</option>{matchingTreasuryAccounts.map(account=><option key={account.id} value={account.id}>{account.name}</option>)}</select></label>
+        {paymentMethod !== "CASH" && <label className="grid gap-1 text-sm">{ar ? "المرجع" : "Référence"}<Input value={paymentReference} onChange={e=>setPaymentReference(e.target.value)}/></label>}
+      </div>
+      <div className="mt-4 flex justify-end gap-2"><Button variant="outline" onClick={()=>setEditingInvoiceId("")}>{ar ? "إلغاء" : "Annuler"}</Button><Button disabled={addPayment.isPending || !paymentAmount.trim() || !paymentDate || gsInvoiceForEdit.version == null || treasuryAccountsQuery.isPending || treasuryAccountsQuery.isError || (treasuryAccounts.length>0 && !paymentTreasuryAccountId)} onClick={()=>addPayment.mutate()}><Save className="mr-2 size-4"/>{addPayment.isPending ? (ar ? "جار الحفظ…" : "Enregistrement…") : (ar ? "حفظ الدفعة" : "Enregistrer le paiement")}</Button></div>
+    </section>}
     {selectedInvoiceId && rows.find(row => row.source === "GS" && row.rawId === selectedInvoiceId) && (() => {
       const invoice = rows.find(row => row.source === "GS" && row.rawId === selectedInvoiceId)!;
       return <section className="rounded-2xl border border-emerald-200 bg-white p-4 shadow-sm">
