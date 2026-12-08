@@ -119,7 +119,7 @@ function BottomNav({ isAdmin, revealEnabled, pendingLabCount, premium }: { isAdm
                   </span>
                 )}
               </span>
-              <span className="whitespace-nowrap">{n.key === "factures" ? (lang === "ar" ? "الفواتير" : "Factures") : n.key === "analytics" ? (lang === "ar" ? "التحليل والذكاء" : "Analyse & Intelligence") : t(MENU_LABEL[n.key] ?? n.key)}</span>
+              <span className="whitespace-nowrap">{n.key === "factures" ? (lang === "ar" ? "الفواتير" : "Factures") : t(MENU_LABEL[n.key] ?? n.key)}</span>
             </NavLink>
           ))}
         </div>
