@@ -254,19 +254,12 @@ export default function ManagerDashboard() {
 
         <Link to="/factures" className="block rounded-2xl outline-none transition hover:-translate-y-0.5 hover:shadow-md focus-visible:ring-2 focus-visible:ring-sky-500">
           <section className="h-full rounded-2xl border border-indigo-200 bg-indigo-50 p-4 text-indigo-950 shadow-sm">
-            <div className="flex items-center gap-2"><ClipboardList className="size-5 text-indigo-700" /><h2 className="font-bold">{ar ? "فواتير العصر" : "Factures de pressage"}</h2></div>
-            <p className="mt-3 text-2xl font-bold tabular-nums">{accounting.data ? accounting.data.traditional_invoices.length : "—"}</p>
-            <p className="mt-1 text-xs opacity-70">{ar ? "الفواتير التقليدية لعمليات العصر" : "Facturation traditionnelle des opérations de pressage"}</p>
+            <div className="flex items-center gap-2"><ClipboardList className="size-5 text-indigo-700" /><h2 className="font-bold">{ar ? "الفواتير المشتركة" : "Factures communes"}</h2></div>
+            <p className="mt-3 text-2xl font-bold tabular-nums">{accounting.data ? accounting.data.traditional_invoices.length + accounting.data.commercial_sales_invoices.length : "—"}</p>
+            <p className="mt-1 text-xs opacity-70">{ar ? "فواتير العصر وفواتير المبيعات GS" : "Factures de pressage et factures de vente GS"}</p>
           </section>
         </Link>
 
-        <Link to="/commercial?tab=factures" className="block rounded-2xl outline-none transition hover:-translate-y-0.5 hover:shadow-md focus-visible:ring-2 focus-visible:ring-sky-500">
-          <section className="h-full rounded-2xl border border-fuchsia-200 bg-fuchsia-50 p-4 text-fuchsia-950 shadow-sm">
-            <div className="flex items-center gap-2"><ClipboardList className="size-5 text-fuchsia-700" /><h2 className="font-bold">{ar ? "فواتير التسيير التجاري" : "Factures Gestion commerciale"}</h2></div>
-            <p className="mt-3 text-2xl font-bold text-fuchsia-800 tabular-nums">{accounting.data ? accounting.data.commercial_sales_invoices.length : "—"}</p>
-            <p className="mt-1 text-xs opacity-70">{ar ? "فواتير المبيعات التجارية في GS" : "Factures de vente du module GS"}</p>
-          </section>
-        </Link>
       </div>
     </section>
 
