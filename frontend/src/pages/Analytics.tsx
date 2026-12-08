@@ -61,6 +61,8 @@ export default function Analytics() {
   const commercialSalesQuery = useQuery({ queryKey: ["analytics-gs-sales"], queryFn: () => apiGet<any>("/commercial/v1/sales-invoices?limit=500"), enabled: !!isAdmin, retry: false, staleTime: 30_000 });
   const commercialPurchasesQuery = useQuery({ queryKey: ["analytics-olive-purchases"], queryFn: () => apiGet<any>("/commercial/v1/olive-purchases?limit=500"), enabled: !!isAdmin, retry: false, staleTime: 30_000 });
   const productionRunsQuery = useQuery({ queryKey: ["analytics-production-runs"], queryFn: () => apiGet<any>("/commercial/v1/production-runs?limit=500"), enabled: !!isAdmin, retry: false, staleTime: 30_000 });
+  const commercialLotsQuery = useQuery({ queryKey: ["analytics-commercial-lots"], queryFn: () => apiGet<any>("/commercial/v1/lots?limit=1000"), enabled: !!isAdmin, retry: false, staleTime: 30_000 });
+  const varietyCatalogQuery = useQuery({ queryKey: ["analytics-variety-catalog"], queryFn: () => apiGet<any>("/commercial/v1/varieties?limit=500"), enabled: !!isAdmin, retry: false, staleTime: 30_000 });
   const asRows = (value: any): any[] => Array.isArray(value) ? value : Array.isArray(value?.items) ? value.items : Array.isArray(value?.rows) ? value.rows : Array.isArray(value?.data) ? value.data : Array.isArray(value?.results) ? value.results : [];
   const accounting = accountingQuery.data;
   const accountingSummary = accounting?.summary ?? {};
@@ -72,6 +74,30 @@ export default function Analytics() {
   const gsSales = asRows(commercialSalesQuery.data);
   const olivePurchases = asRows(commercialPurchasesQuery.data);
   const productionRuns = asRows(productionRunsQuery.data);
+  const commercialLots = asRows(commercialLotsQuery.data);
+  const varietyCatalog = asRows(varietyCatalogQuery.data);
+  const commercialVarietyRows = (() => {
+    const grouped = new Map<string, { olives: number; oil: number; runs: number }>();
+    for (const run of productionRuns) {
+      const inputs = Array.isArray(run.inputs) ? run.inputs : [];
+      const totalInput = Number(run.total_olive_input_kg ?? inputs.reduce((s: number, input: any) => s + Number(input.quantity_kg ?? 0), 0));
+      const output = Number(run.output_quantity_liters ?? run.output_liters ?? run.actual_oil_output_kg ?? 0);
+      for (const input of inputs) {
+        const lotId = String(input.olive_lot_id ?? input.lot_id ?? "");
+        const lot = commercialLots.find(item => String(item.id) === lotId);
+        const purchase = olivePurchases.find(item => String(item.id) === String(lot?.source_purchase_id ?? run.purchase_id ?? ""));
+        const inputVarietyNames = (purchase?.lines ?? []).filter((line: any) => !line.variety_id || !input.variety_id || String(line.variety_id) === String(input.variety_id)).map((line: any) => line.variety_name ?? varietyCatalog.find(v => String(v.id) === String(line.variety_id))?.name ?? line.variety_id).filter(Boolean);
+        const name = String(input.variety_name ?? lot?.variety_name ?? inputVarietyNames[0] ?? purchase?.variety_name ?? (ar ? "غير محدد" : "Non renseignée"));
+        const quantity = Number(input.quantity_kg ?? 0);
+        const row = grouped.get(name) ?? { olives: 0, oil: 0, runs: 0 };
+        row.olives += quantity;
+        row.oil += totalInput > 0 ? output * quantity / totalInput : 0;
+        row.runs += 1;
+        grouped.set(name, row);
+      }
+    }
+    return [...grouped.entries()].map(([name, value]) => ({ name, ...value, yield: value.olives > 0 ? value.oil / value.olives * 100 : null })).sort((a,b) => b.olives-a.olives);
+  })();
   const sumField = (rows: any[], fields: string[]) => rows.reduce((total, row) => total + fields.reduce((v, field) => v || Number(row?.[field] ?? 0), 0), 0);
   const expenseTotal = sumField(expenses, ["amount_tnd", "amount"]);
   const passiveTotal = sumField(passiveIncomes, ["amount_tnd", "amount"]);
@@ -122,7 +148,7 @@ export default function Analytics() {
   const lowYieldRows = averageYieldByVariety.filter((row) => avgYield != null && (row.yield as number) < avgYield * 0.9);
   const missingVarietyKg = filtered.filter((load) => !load.variety?.trim()).reduce((sum, load) => sum + Number(load.olive_kg || 0), 0);
   const overdueLoads = filtered.filter((load) => ["pending", "pressing"].includes(load.status) && load.day < todayIso && (today.getTime() - new Date(load.day + "T12:00:00").getTime()) > 3 * 86400000);
-  const refresh = () => { void Promise.all([loadsQuery.refetch(), statsQuery.refetch(), reportQuery.refetch(), accountingQuery.refetch(), expensesQuery.refetch(), passiveQuery.refetch(), treasuryQuery.refetch(), workersQuery.refetch(), attendanceQuery.refetch(), commercialSalesQuery.refetch(), commercialPurchasesQuery.refetch(), productionRunsQuery.refetch()]); };
+  const refresh = () => { void Promise.all([loadsQuery.refetch(), statsQuery.refetch(), reportQuery.refetch(), accountingQuery.refetch(), expensesQuery.refetch(), passiveQuery.refetch(), treasuryQuery.refetch(), workersQuery.refetch(), attendanceQuery.refetch(), commercialSalesQuery.refetch(), commercialPurchasesQuery.refetch(), productionRunsQuery.refetch(), commercialLotsQuery.refetch(), varietyCatalogQuery.refetch()]); };
 
   if (me.isPending) return <div className="p-6 text-stone-500">{ar ? "جارٍ التحقق من الصلاحيات…" : "Vérification des autorisations…"}</div>;
   if (!isAdmin) return <div className="rounded-2xl border border-red-200 bg-red-50 p-5 text-red-800">{ar ? "هذه الصفحة متاحة للمدير فقط." : "Cette page est réservée à l’administrateur."}</div>;
@@ -212,6 +238,9 @@ export default function Analytics() {
         <Panel title={ar ? "تحليل أنواع الزيتون المعصور" : "Analyse par variété d’olives triturées"} icon={Sprout}>
           <div className="overflow-x-auto"><table className="w-full min-w-[650px] text-sm"><thead className="bg-slate-50 text-slate-600"><tr><th className="p-3 text-start">{ar ? "نوع الزيتون" : "Variété"}</th><th className="p-3 text-end">{ar ? "الحمولات" : "Chargements"}</th><th className="p-3 text-end">{ar ? "الكمية (kg)" : "Olives (kg)"}</th><th className="p-3 text-end">{ar ? "الزيت (L)" : "Huile (L)"}</th><th className="p-3 text-end">{ar ? "المردودية" : "Rendement"}</th><th className="p-3 text-end">{ar ? "الحصة" : "Part"}</th></tr></thead><tbody>{varietyRows.map((row) => <tr key={row.name} className="border-b border-slate-100"><td className="p-3 font-semibold">{row.name}</td><td className="p-3 text-end">{fmtNum(row.loads)}</td><td className="p-3 text-end tabular-nums">{fmtNum(row.olives)}</td><td className="p-3 text-end tabular-nums">{fmtNum(row.oil)}</td><td className="p-3 text-end tabular-nums">{row.yield == null ? "—" : `${fmtNum(row.yield)} %`}</td><td className="p-3 text-end tabular-nums">{fmtNum(row.share)} %</td></tr>)}{!varietyRows.length && <tr><td colSpan={6} className="p-8 text-center text-slate-500">{ar ? "لا توجد بيانات للفترة المحددة." : "Aucune donnée pour la période sélectionnée."}</td></tr>}</tbody></table></div>
           <p className="mt-3 text-xs text-slate-500">{ar ? "المردودية حسب الصنف هي متوسط مردوديات الحمولات التي تحمل ذلك الصنف؛ ولا يتم افتراض مردودية لحمولة دون بيانات." : "Le rendement par variété est la moyenne des rendements saisis sur les chargements de cette variété. Aucune valeur n’est inventée."}</p>
+        </Panel>
+        <Panel title={ar ? "تحليل أصناف زيتون الإنتاج التجاري" : "Variétés — production commerciale"} icon={Sprout}>
+          {(productionRunsQuery.isError || commercialLotsQuery.isError || varietyCatalogQuery.isError) ? <p className="text-sm text-amber-800">{ar ? "بيانات الإنتاج التجاري أو ربط الدفعات غير مكتمل؛ لا يمكن اعتماد تحليل الأصناف لهذا الجزء." : "Données de production commerciale ou liens des lots incomplets ; analyse des variétés indisponible pour ce périmètre."}</p> : commercialVarietyRows.length ? <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-sm"><thead className="bg-slate-50"><tr><th className="p-3 text-start">{ar ? "الصنف" : "Variété"}</th><th className="p-3 text-end">{ar ? "الزيتون المستعمل (kg)" : "Olives utilisées (kg)"}</th><th className="p-3 text-end">{ar ? "الزيت الموزع تقديرياً (L)" : "Huile répartie (L)"}</th><th className="p-3 text-end">{ar ? "المردودية" : "Rendement"}</th></tr></thead><tbody>{commercialVarietyRows.map(row=><tr key={row.name} className="border-b"><td className="p-3 font-semibold">{row.name}</td><td className="p-3 text-end">{fmtNum(row.olives)}</td><td className="p-3 text-end">{fmtNum(row.oil)}</td><td className="p-3 text-end">{row.yield == null ? "—" : `${fmtNum(row.yield)} %`}</td></tr>)}</tbody></table><p className="mt-2 text-xs text-slate-500">{ar ? "عند استعمال عدة دفعات في عملية إنتاج واحدة، يوزع الزيت الناتج نسبياً حسب وزن مدخلات كل دفعة؛ هذا توزيع حسابي وليس قياساً مخبرياً لكل صنف." : "Si une production mélange plusieurs lots, l’huile est répartie au prorata des poids entrants ; c’est une allocation mathématique, pas une mesure laboratoire par variété."}</p></div> : <p className="text-sm text-slate-500">{ar ? "لا توجد مدخلات إنتاج تجاري مرتبطة بأصناف." : "Aucune entrée de production commerciale liée à une variété."}</p>}
         </Panel>
       </TabsContent>
 
