@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Activity, AlertTriangle, BarChart3, CalendarDays, CheckCircle2, Droplets, Factory, RefreshCw, ReceiptText, Sprout, TrendingDown, TrendingUp, Wallet } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { apiGet } from "@/lib/api";
-import type { Load, RevenueReport, Stats } from "@/lib/types";
+import type { Load, RevenueReport, Stats, Varieties } from "@/lib/types";
 import { fmtMoney, fmtNum, useI18n } from "@/lib/i18n";
 import { useMe } from "@/lib/useMe";
 import { Button } from "@/components/ui/button";
@@ -42,7 +42,8 @@ export default function Analytics() {
   const [season, setSeason] = useState("all");
   const [variety, setVariety] = useState("all");
   const [tab, setTab] = useState<Tab>("overview");
-  const loadsQuery = useQuery({ queryKey: ["analytics-loads"], queryFn: () => apiGet<Load[]>("/loads?limit=1000"), enabled: !!isAdmin, staleTime: 30_000 });
+  const loadsQuery = useQuery({ queryKey: ["analytics-loads-all-seasons"], queryFn: () => apiGet<Load[]>("/loads?season=all&limit=1000"), enabled: !!isAdmin, staleTime: 30_000 });
+  const millVarietiesQuery = useQuery({ queryKey: ["analytics-mill-varieties"], queryFn: () => apiGet<Varieties>("/varieties"), enabled: !!isAdmin, staleTime: 60_000 });
   const statsQuery = useQuery({ queryKey: ["analytics-stats"], queryFn: () => apiGet<Stats>("/stats"), enabled: !!isAdmin, staleTime: 30_000 });
   const reportQuery = useQuery({
     queryKey: ["analytics-revenue", start, end],
@@ -116,7 +117,8 @@ export default function Analytics() {
 
   const allLoads = loadsQuery.data ?? [];
   const seasons = [...new Set(allLoads.map((load) => load.season).filter(Boolean))].sort().reverse();
-  const varieties = [...new Set(allLoads.map((load) => load.variety?.trim()).filter((value): value is string => !!value))].sort((a, b) => a.localeCompare(b, "fr"));
+  const registeredVarieties = millVarietiesQuery.data?.varieties ?? [];
+  const varieties = [...new Set([...registeredVarieties, ...allLoads.map((load) => load.variety?.trim()).filter((value): value is string => !!value)])].sort((a, b) => a.localeCompare(b, "fr"));
   const filtered = allLoads.filter((load) =>
     (!start || load.day >= start) && (!end || load.day <= end) &&
     (season === "all" || load.season === season) &&
@@ -129,7 +131,7 @@ export default function Analytics() {
   const avgYield = average(yields);
   const completed = filtered.filter((load) => ["done", "delivered"].includes(load.status));
   const varietyRows = useMemo(() => {
-    const groups = new Map<string, Load[]>();
+    const groups = new Map<string, Load[]>(varieties.map((name) => [name, []]));
     filtered.forEach((load) => {
       const name = load.variety?.trim() || (ar ? "غير محدد" : "Non renseignée");
       groups.set(name, [...(groups.get(name) ?? []), load]);
@@ -140,7 +142,7 @@ export default function Analytics() {
       const measuredYields = rows.map((row) => Number(row.yield_pct)).filter((value) => Number.isFinite(value) && value > 0);
       return { name, loads: rows.length, olives, oil, yield: average(measuredYields), share: totalOlives ? olives / totalOlives * 100 : 0 };
     }).sort((a, b) => b.olives - a.olives);
-  }, [filtered, totalOlives, ar]);
+  }, [filtered, totalOlives, ar, varieties]);
   const revenueRows = reportQuery.data?.rows ?? [];
   const revenue = reportQuery.data?.total?.revenue;
   const revenueAvailable = revenue != null && !reportQuery.isError;
@@ -148,7 +150,7 @@ export default function Analytics() {
   const lowYieldRows = averageYieldByVariety.filter((row) => avgYield != null && (row.yield as number) < avgYield * 0.9);
   const missingVarietyKg = filtered.filter((load) => !load.variety?.trim()).reduce((sum, load) => sum + Number(load.olive_kg || 0), 0);
   const overdueLoads = filtered.filter((load) => ["pending", "pressing"].includes(load.status) && load.day < todayIso && (today.getTime() - new Date(load.day + "T12:00:00").getTime()) > 3 * 86400000);
-  const refresh = () => { void Promise.all([loadsQuery.refetch(), statsQuery.refetch(), reportQuery.refetch(), accountingQuery.refetch(), expensesQuery.refetch(), passiveQuery.refetch(), treasuryQuery.refetch(), workersQuery.refetch(), attendanceQuery.refetch(), commercialSalesQuery.refetch(), commercialPurchasesQuery.refetch(), productionRunsQuery.refetch(), commercialLotsQuery.refetch(), varietyCatalogQuery.refetch()]); };
+  const refresh = () => { void Promise.all([loadsQuery.refetch(), millVarietiesQuery.refetch(), statsQuery.refetch(), reportQuery.refetch(), accountingQuery.refetch(), expensesQuery.refetch(), passiveQuery.refetch(), treasuryQuery.refetch(), workersQuery.refetch(), attendanceQuery.refetch(), commercialSalesQuery.refetch(), commercialPurchasesQuery.refetch(), productionRunsQuery.refetch(), commercialLotsQuery.refetch(), varietyCatalogQuery.refetch()]); };
 
   if (me.isPending) return <div className="p-6 text-stone-500">{ar ? "جارٍ التحقق من الصلاحيات…" : "Vérification des autorisations…"}</div>;
   if (!isAdmin) return <div className="rounded-2xl border border-red-200 bg-red-50 p-5 text-red-800">{ar ? "هذه الصفحة متاحة للمدير فقط." : "Cette page est réservée à l’administrateur."}</div>;
@@ -156,6 +158,34 @@ export default function Analytics() {
   const loading = loadsQuery.isPending || statsQuery.isPending;
   const money = revenueAvailable ? `${fmtMoney(Number(revenue))} TND` : "—";
   const productionRows = varietyRows.filter((row) => row.olives > 0);
+  const monthlyProductionRows = (() => {
+    const grouped = new Map<string, { period: string; olives: number; oil: number }>();
+    for (const load of filtered) {
+      const period = (load.day || "").slice(0, 7);
+      if (!period) continue;
+      const row = grouped.get(period) ?? { period, olives: 0, oil: 0 };
+      row.olives += Number(load.olive_kg || 0);
+      row.oil += Number(load.oil_liters ?? load.oil_kg ?? 0);
+      grouped.set(period, row);
+    }
+    return [...grouped.values()].sort((a, b) => a.period.localeCompare(b.period));
+  })();
+  const topClientRows = (() => {
+    const grouped = new Map<string, { name: string; loads: number; olives: number }>();
+    for (const load of filtered) {
+      const name = load.client_name?.trim() || (ar ? "عميل غير محدد" : "Client non renseigné");
+      const row = grouped.get(name) ?? { name, loads: 0, olives: 0 };
+      row.loads += 1;
+      row.olives += Number(load.olive_kg || 0);
+      grouped.set(name, row);
+    }
+    return [...grouped.values()].sort((a, b) => b.olives - a.olives).slice(0, 5);
+  })();
+  const latestLoads = [...filtered].sort((a, b) => (b.day || "").localeCompare(a.day || "") || (b.created_at || "").localeCompare(a.created_at || "")).slice(0, 5);
+  const seasonComparisonRows = seasons.slice(0, 2).map((seasonName) => {
+    const rows = allLoads.filter((load) => load.season === seasonName && load.status !== "cancelled");
+    return { season: seasonName, loads: rows.length, olives: rows.reduce((sum, row) => sum + Number(row.olive_kg || 0), 0), oil: rows.reduce((sum, row) => sum + Number(row.oil_liters ?? row.oil_kg ?? 0), 0) };
+  });
   const tabs: { value: Tab; fr: string; ar: string }[] = [
     { value: "overview", fr: "Vue d'ensemble", ar: "نظرة عامة" },
     { value: "commercial", fr: "Commercial", ar: "تجاري" },
@@ -165,45 +195,78 @@ export default function Analytics() {
     { value: "reports", fr: "Rapports", ar: "التقارير" },
   ];
 
-  return <div className="mx-auto max-w-[1600px] space-y-4 pb-6" data-testid="analytics-page">
-    <header className="overflow-hidden rounded-2xl border border-slate-800 bg-[#101C2B] text-white shadow-lg">
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-gradient-to-r from-[#102B48] via-[#174B55] to-[#365C32] px-5 py-4">
-        <div><div className="flex items-center gap-2"><BarChart3 className="size-6 text-lime-300" /><h1 className="text-xl font-bold">{ar ? "التحليل والذكاء" : "Analyse & Intelligence"}</h1></div><p className="mt-1 text-sm text-slate-200">{ar ? "رؤية شاملة لمؤشرات المعصرة واتخاذ القرار" : "Analyse consolidée de l’activité et aide à la décision"}</p></div>
-        <Button variant="outline" size="sm" onClick={refresh} className="border-white/30 bg-white/10 text-white hover:bg-white/20"><RefreshCw className="me-2 size-4" />{ar ? "تحديث" : "Actualiser"}</Button>
+  return <div className="mx-auto max-w-[1600px] space-y-3 pb-6" data-testid="analytics-page">
+    <header className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+      <div className="relative flex h-[82px] items-center justify-between overflow-hidden bg-gradient-to-r from-[#082744] via-[#17485A] to-[#2D613D] px-6 text-white">
+        <div className="flex items-center gap-3"><div className="grid size-12 place-items-center rounded-xl bg-white/10"><Sprout className="size-8 text-lime-300" /></div><div><div className="text-lg font-extrabold tracking-wide text-lime-300">Oro Verde Pro5</div><div className="text-xs text-white/80">{ar ? "لوحة التحليل واتخاذ القرار" : "Tableau de pilotage de l’huilerie"}</div></div></div>
+        <div className="hidden text-right font-serif text-xl italic text-white sm:block">{ar ? "كنوز تونس الأصيلة" : "Trésors authentiques de Tunisie"}</div>
+        <div className="pointer-events-none absolute -right-5 -top-10 size-40 rounded-full border-[18px] border-white/5" />
       </div>
-      <div className="flex flex-wrap items-end gap-3 bg-white px-4 py-3 text-slate-800">
-        <div className="space-y-1 text-xs font-semibold"><span className="block">{ar ? "من تاريخ" : "Du"}</span><input aria-label={ar ? "من تاريخ" : "Du"} type="date" value={start} max={end || undefined} onChange={(event) => setStart(event.target.value)} className="block h-9 rounded-lg border border-slate-200 bg-white px-2 text-sm" /></div>
-        <div className="space-y-1 text-xs font-semibold"><span className="block">{ar ? "إلى تاريخ" : "Au"}</span><input aria-label={ar ? "إلى تاريخ" : "Au"} type="date" value={end} min={start || undefined} onChange={(event) => setEnd(event.target.value)} className="block h-9 rounded-lg border border-slate-200 bg-white px-2 text-sm" /></div>
-        <div className="space-y-1 text-xs font-semibold"><span className="block">{ar ? "الموسم" : "Saison"}</span><Select value={season} onValueChange={setSeason}><SelectTrigger className="h-9 w-40 bg-white"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">{ar ? "كل المواسم" : "Toutes les saisons"}</SelectItem>{seasons.map((value) => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent></Select></div>
-        <div className="space-y-1 text-xs font-semibold"><span className="block">{ar ? "نوع الزيتون" : "Variété d'olives"}</span><Select value={variety} onValueChange={setVariety}><SelectTrigger className="h-9 w-48 bg-white"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">{ar ? "كل الأصناف" : "Toutes les variétés"}</SelectItem>{varieties.map((value) => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent></Select></div>
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+        <div className="flex items-center gap-2 text-[#12385D]"><BarChart3 className="size-7 text-blue-700" /><div><h1 className="text-xl font-extrabold">{ar ? "التحليل والذكاء" : "Analyse & Intelligence"}</h1><p className="text-xs text-slate-500">{ar ? "رؤية شاملة لمؤشرات المعصرة واتخاذ القرار" : "Vue consolidée de l’activité et aide à la décision"}</p></div></div>
+        <div className="flex flex-wrap items-end gap-2">
+          <div className="space-y-1 text-[11px] font-semibold text-slate-600"><span className="block">{ar ? "الموسم" : "Saison"}</span><Select value={season} onValueChange={setSeason}><SelectTrigger className="h-9 w-36 border-slate-200 bg-white"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">{ar ? "كل المواسم" : "Toutes les saisons"}</SelectItem>{seasons.map((value) => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent></Select></div>
+          <div className="space-y-1 text-[11px] font-semibold text-slate-600"><span className="block">{ar ? "من" : "Du"}</span><input aria-label={ar ? "من تاريخ" : "Du"} type="date" value={start} max={end || undefined} onChange={(event) => setStart(event.target.value)} className="h-9 rounded-lg border border-slate-200 bg-white px-2 text-sm" /></div>
+          <div className="space-y-1 text-[11px] font-semibold text-slate-600"><span className="block">{ar ? "إلى" : "Au"}</span><input aria-label={ar ? "إلى تاريخ" : "Au"} type="date" value={end} min={start || undefined} onChange={(event) => setEnd(event.target.value)} className="h-9 rounded-lg border border-slate-200 bg-white px-2 text-sm" /></div>
+          <div className="space-y-1 text-[11px] font-semibold text-slate-600"><span className="block">{ar ? "الصنف" : "Variété"}</span><Select value={variety} onValueChange={setVariety}><SelectTrigger className="h-9 w-36 border-slate-200 bg-white"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">{ar ? "كل الأصناف" : "Toutes les variétés"}</SelectItem>{varieties.map((value) => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent></Select></div>
+          <Button size="sm" onClick={refresh} className="h-9 bg-blue-700 hover:bg-blue-800"><RefreshCw className="me-2 size-4" />{ar ? "تحديث" : "Actualiser"}</Button>
+        </div>
       </div>
     </header>
 
     <Tabs value={tab} onValueChange={(value) => setTab(value as Tab)}>
       <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1 rounded-xl border border-slate-200 bg-white p-1 shadow-sm">
-        {tabs.map((item) => <TabsTrigger key={item.value} value={item.value} className="rounded-lg px-4 py-2 font-semibold data-[state=active]:bg-blue-700 data-[state=active]:text-white">{ar ? item.ar : item.fr}</TabsTrigger>)}
+        {tabs.map((item) => <TabsTrigger key={item.value} value={item.value} className="rounded-lg border border-transparent px-4 py-2 font-semibold text-slate-700 data-[state=active]:border-blue-700 data-[state=active]:bg-blue-700 data-[state=active]:text-white">{ar ? item.ar : item.fr}</TabsTrigger>)}
       </TabsList>
 
       <TabsContent value="overview" className="mt-4 space-y-4">
         {loadsQuery.isError && <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{ar ? "تعذر تحميل بيانات الحمولات؛ لا يمكن عرض التحليل." : "Impossible de charger les chargements. L’analyse est indisponible."}</div>}
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <Metric title={ar ? "الزيتون المعصور/المسجل" : "Olives enregistrées"} value={loading ? "…" : `${fmtNum(totalOlives)} kg`} hint={ar ? "حسب الفلاتر" : "Selon les filtres"} icon={Sprout} tone="border-emerald-200 bg-emerald-50 text-emerald-950" />
-          <Metric title={ar ? "الزيت المستخرج" : "Huile obtenue"} value={loading ? "…" : `${fmtNum(totalOil)} L`} hint={ar ? "اللترات المسجلة" : "Litres enregistrés"} icon={Droplets} tone="border-blue-200 bg-blue-50 text-blue-950" />
-          <Metric title={ar ? "متوسط المردودية" : "Rendement moyen"} value={avgYield == null ? "—" : `${fmtNum(avgYield)} %`} hint={ar ? "من الحمولات ذات المردودية المسجلة" : "Chargements avec rendement renseigné"} icon={Activity} tone="border-amber-200 bg-amber-50 text-amber-950" />
-          <Metric title={ar ? "مداخيل الفترة" : "Recettes de la période"} value={reportQuery.isPending ? "…" : money} hint={ar ? "حسب تقرير الإيرادات" : "Selon le rapport des recettes"} icon={Wallet} tone="border-violet-200 bg-violet-50 text-violet-950" />
+          <Metric title={ar ? "الزيتون المستلم" : "Olives reçues"} value={loading ? "…" : `${fmtNum(totalOlives)} kg`} hint={ar ? "مجموع الحمولات في الفترة" : "Total des chargements sur la période"} icon={ShoppingCart} tone="border-emerald-200 bg-emerald-50 text-emerald-950" />
+          <Metric title={ar ? "الزيت المستخرج" : "Huile produite"} value={loading ? "…" : `${fmtNum(totalOil)} L`} hint={ar ? "اللترات المسجلة" : "Litres réellement enregistrés"} icon={Droplets} tone="border-blue-200 bg-blue-50 text-blue-950" />
+          <Metric title={ar ? "مردودية الاستخراج" : "Rendement moyen"} value={avgYield == null ? "—" : `${fmtNum(avgYield)} %`} hint={ar ? "من الحمولات ذات المردودية" : "Chargements avec rendement renseigné"} icon={TrendingUp} tone="border-amber-200 bg-amber-50 text-amber-950" />
+          <Metric title={ar ? "المداخيل المسجلة" : "Recettes enregistrées"} value={reportQuery.isPending ? "…" : money} hint={ar ? "حسب تقرير المداخيل" : "Selon le rapport des recettes"} icon={Wallet} tone="border-violet-200 bg-violet-50 text-violet-950" />
         </div>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <Metric title={ar ? "مصاريف الفترة" : "Dépenses de la période"} value={expensesQuery.isError ? "—" : `${fmtMoney(expenseTotal)} TND`} hint={ar ? "من سجل المصاريف" : "Registre comptable"} icon={TrendingDown} tone="border-rose-200 bg-rose-50 text-rose-950" />
-          <Metric title={ar ? "ديون المزودين" : "Dettes fournisseurs"} value={accountingQuery.isError ? "—" : `${fmtMoney(supplierOutstanding)} TND`} hint={ar ? "المتبقي حسب المحاسبة" : "Solde restant selon la comptabilité"} icon={AlertTriangle} tone="border-amber-200 bg-amber-50 text-amber-950" />
-          <Metric title={ar ? "مشتريات زيتون الحرفاء المدفوعة" : "Achats olives clients payés"} value={accountingQuery.isError ? "—" : `${fmtMoney(customerOlivePaid)} TND`} hint={ar ? "دفعات فعلية" : "Paiements enregistrés"} icon={Wallet} tone="border-violet-200 bg-violet-50 text-violet-950" />
-          <Metric title={ar ? "صافي حركة الخزينة" : "Flux net de trésorerie"} value={treasuryQuery.isError ? "—" : `${fmtMoney(treasuryIn - treasuryOut)} TND`} hint={ar ? "مقبوضات ناقص مدفوعات مسجلة" : "Entrées moins sorties enregistrées"} icon={Activity} tone="border-cyan-200 bg-cyan-50 text-cyan-950" />
-        </div>
-        <div className="grid gap-4 xl:grid-cols-2">
-          <Panel title={ar ? "تطور المداخيل" : "Évolution des recettes"} icon={TrendingUp}>
-            {revenueRows.length ? <div className="h-64" dir="ltr"><ResponsiveContainer width="100%" height="100%"><LineChart data={revenueRows}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="period" fontSize={11} /><YAxis fontSize={11} /><Tooltip formatter={(value) => [`${fmtMoney(Number(value))} TND`, ar ? "المداخيل" : "Recettes"]} /><Line type="monotone" dataKey="revenue" stroke="#2563EB" strokeWidth={3} dot={{ r: 3 }} /></LineChart></ResponsiveContainer></div> : <p className="py-16 text-center text-sm text-slate-500">{reportQuery.isError ? (ar ? "تعذر تحميل تقرير الإيرادات." : "Rapport des recettes indisponible.") : (ar ? "لا توجد بيانات للفترة المحددة." : "Aucune donnée pour cette période.")}</p>}
+        <div className="grid gap-4 xl:grid-cols-12">
+          <Panel title={ar ? "تطور المداخيل" : "Évolution des recettes"} icon={TrendingUp} className="xl:col-span-4">
+            {revenueRows.length ? <div className="h-56" dir="ltr"><ResponsiveContainer width="100%" height="100%"><LineChart data={revenueRows}><CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" /><XAxis dataKey="period" fontSize={10} /><YAxis fontSize={10} /><Tooltip formatter={(value) => [`${fmtMoney(Number(value))} TND`, ar ? "المداخيل" : "Recettes"]} /><Line type="monotone" dataKey="revenue" stroke="#2563EB" strokeWidth={3} dot={{ r: 3 }} /></LineChart></ResponsiveContainer></div> : <p className="py-16 text-center text-sm text-slate-500">{reportQuery.isError ? (ar ? "تقرير المداخيل غير متاح." : "Rapport des recettes indisponible.") : (ar ? "لا توجد بيانات للفترة المحددة." : "Aucune donnée pour cette période.")}</p>}
           </Panel>
-          <Panel title={ar ? "توزيع الزيتون حسب الصنف" : "Répartition des olives par variété"} icon={Sprout}>
-            {productionRows.length ? <div className="h-64" dir="ltr"><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={productionRows} dataKey="olives" nameKey="name" innerRadius={58} outerRadius={92} paddingAngle={2}>{productionRows.map((row, index) => <Cell key={row.name} fill={COLORS[index % COLORS.length]} />)}</Pie><Tooltip formatter={(value) => [`${fmtNum(Number(value))} kg`, ar ? "الزيتون" : "Olives"]} /><Legend /></PieChart></ResponsiveContainer></div> : <p className="py-16 text-center text-sm text-slate-500">{ar ? "لا توجد أصناف مسجلة." : "Aucune variété renseignée."}</p>}
+          <Panel title={ar ? "الإنتاج الشهري للزيتون" : "Apports d’olives par mois"} icon={Factory} className="xl:col-span-5">
+            {monthlyProductionRows.length ? <div className="h-56" dir="ltr"><ResponsiveContainer width="100%" height="100%"><BarChart data={monthlyProductionRows}><CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" /><XAxis dataKey="period" fontSize={10} /><YAxis fontSize={10} /><Tooltip formatter={(value) => [`${fmtNum(Number(value))} kg`, ar ? "الزيتون" : "Olives"]} /><Bar dataKey="olives" name={ar ? "الزيتون (kg)" : "Olives (kg)"} fill="#16834A" radius={[5,5,0,0]} /></BarChart></ResponsiveContainer></div> : <p className="py-16 text-center text-sm text-slate-500">{ar ? "لا توجد حمولات في الفترة." : "Aucun chargement sur la période."}</p>}
+          </Panel>
+          <Panel title={ar ? "توزيع الأصناف" : "Répartition par variété"} icon={Sprout} className="xl:col-span-3">
+            {productionRows.length ? <div className="h-56" dir="ltr"><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={productionRows} dataKey="olives" nameKey="name" innerRadius={48} outerRadius={78} paddingAngle={2}>{productionRows.map((row, index) => <Cell key={row.name} fill={COLORS[index % COLORS.length]} />)}</Pie><Tooltip formatter={(value) => [`${fmtNum(Number(value))} kg`, ar ? "الزيتون" : "Olives"]} /><Legend wrapperStyle={{fontSize: "11px"}} /></PieChart></ResponsiveContainer></div> : <p className="py-16 text-center text-sm text-slate-500">{ar ? "لا توجد كميات أصناف." : "Aucune quantité par variété."}</p>}
+          </Panel>
+        </div>
+        <div className="grid gap-4 xl:grid-cols-12">
+          <Panel title={ar ? "المؤشرات الرئيسية" : "Indicateurs clés"} icon={Activity} className="xl:col-span-4">
+            <div className="divide-y divide-slate-100 text-sm">
+              <div className="flex items-center justify-between gap-3 py-2"><span className="text-slate-600">{ar ? "عدد الحمولات" : "Nombre de chargements"}</span><strong>{fmtNum(filtered.length)}</strong></div>
+              <div className="flex items-center justify-between gap-3 py-2"><span className="text-slate-600">{ar ? "الحمولات المكتملة" : "Chargements terminés"}</span><strong>{fmtNum(completed.length)}</strong></div>
+              <div className="flex items-center justify-between gap-3 py-2"><span className="text-slate-600">{ar ? "مصاريف الفترة" : "Dépenses enregistrées"}</span><strong className="text-rose-700">{expensesQuery.isError ? "—" : `${fmtMoney(expenseTotal)} TND`}</strong></div>
+              <div className="flex items-center justify-between gap-3 py-2"><span className="text-slate-600">{ar ? "ديون المزودين" : "Dettes fournisseurs"}</span><strong className="text-amber-700">{accountingQuery.isError ? "—" : `${fmtMoney(supplierOutstanding)} TND`}</strong></div>
+              <div className="flex items-center justify-between gap-3 py-2"><span className="text-slate-600">{ar ? "صافي حركة الخزينة" : "Flux net de trésorerie"}</span><strong>{treasuryQuery.isError ? "—" : `${fmtMoney(treasuryIn - treasuryOut)} TND`}</strong></div>
+            </div>
+            <p className="mt-3 text-[11px] text-slate-500">{ar ? "صافي الحركة هو المقبوضات ناقص المدفوعات المسجلة، وليس رصيداً بنكياً." : "Flux net = entrées moins sorties enregistrées ; ce n’est pas un solde bancaire."}</p>
+          </Panel>
+          <Panel title={ar ? "أهم 5 حرفاء حسب كمية الزيتون" : "Top 5 clients par volume d’olives"} icon={Users} className="xl:col-span-4">
+            {topClientRows.length ? <div className="overflow-x-auto"><table className="w-full text-sm"><thead className="text-slate-500"><tr><th className="pb-2 text-start">{ar ? "الحريف" : "Client"}</th><th className="pb-2 text-end">{ar ? "الكمية (kg)" : "Olives (kg)"}</th><th className="pb-2 text-end">{ar ? "الحمولات" : "Lots"}</th></tr></thead><tbody>{topClientRows.map((row) => <tr key={row.name} className="border-t border-slate-100"><td className="py-2 font-medium">{row.name}</td><td className="py-2 text-end tabular-nums">{fmtNum(row.olives)}</td><td className="py-2 text-end">{fmtNum(row.loads)}</td></tr>)}</tbody></table></div> : <p className="py-10 text-center text-sm text-slate-500">{ar ? "لا توجد بيانات حرفاء." : "Aucune donnée client."}</p>}
+          </Panel>
+          <Panel title={ar ? "التحليلات والتوصيات" : "Analyses & recommandations"} icon={AlertTriangle} className="xl:col-span-4">
+            <div className="space-y-3 text-sm">
+              {lowYieldRows.slice(0, 2).map((row) => <div key={row.name} className="flex gap-2"><AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600" /><span>{ar ? `مردودية صنف ${row.name} أقل من المتوسط؛ راجع التحليل وظروف العصر.` : `Le rendement de ${row.name} est inférieur à la moyenne ; vérifier l’analyse et les conditions de trituration.`}</span></div>)}
+              {missingVarietyKg > 0 && <div className="flex gap-2"><AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600" /><span>{ar ? `هناك ${fmtNum(missingVarietyKg)} kg دون تحديد الصنف.` : `${fmtNum(missingVarietyKg)} kg sans variété renseignée.`}</span></div>}
+              {overdueLoads.length > 0 && <div className="flex gap-2"><AlertTriangle className="mt-0.5 size-4 shrink-0 text-rose-600" /><span>{ar ? `عدد الحمولات المتأخرة: ${fmtNum(overdueLoads.length)}.` : `Chargements en retard : ${fmtNum(overdueLoads.length)}.`}</span></div>}
+              {(!lowYieldRows.length && !missingVarietyKg && !overdueLoads.length) && <div className="flex gap-2"><CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600" /><span>{ar ? "لا توجد تنبيهات وفق البيانات المتاحة." : "Aucune alerte détectée selon les données disponibles."}</span></div>}
+            </div>
+          </Panel>
+        </div>
+        <div className="grid gap-4 xl:grid-cols-12">
+          <Panel title={ar ? "آخر العمليات" : "Dernières opérations"} icon={CalendarDays} className="xl:col-span-7">
+            {latestLoads.length ? <div className="overflow-x-auto"><table className="w-full text-sm"><thead className="bg-slate-50 text-slate-600"><tr><th className="p-2 text-start">{ar ? "التاريخ" : "Date"}</th><th className="p-2 text-start">{ar ? "العملية" : "Opération"}</th><th className="p-2 text-start">{ar ? "المرجع" : "Référence"}</th><th className="p-2 text-end">{ar ? "الكمية" : "Quantité"}</th><th className="p-2 text-end">{ar ? "الحالة" : "Statut"}</th></tr></thead><tbody>{latestLoads.map((load) => <tr key={load.id} className="border-t border-slate-100"><td className="p-2">{dateText(load.day)}</td><td className="p-2">{ar ? "حمولة زيتون" : "Chargement d’olives"}</td><td className="p-2 font-semibold">{load.code}</td><td className="p-2 text-end">{fmtNum(load.olive_kg)} kg</td><td className="p-2 text-end">{load.status === "delivered" ? (ar ? "مسلّمة" : "Livrée") : load.status === "done" ? (ar ? "مكتملة" : "Terminée") : load.status === "pressing" ? (ar ? "قيد العصر" : "En trituration") : (ar ? "في الانتظار" : "En attente")}</td></tr>)}</tbody></table></div> : <p className="py-8 text-center text-sm text-slate-500">{ar ? "لا توجد عمليات." : "Aucune opération."}</p>}
+          </Panel>
+          <Panel title={ar ? "مقارنة المواسم" : "Comparaison des saisons"} icon={BarChart3} className="xl:col-span-5">
+            {seasonComparisonRows.length ? <div className="space-y-3">{seasonComparisonRows.map((row) => <div key={row.season}><div className="mb-1 flex justify-between text-xs"><strong>{row.season}</strong><span>{fmtNum(row.olives)} kg · {fmtNum(row.oil)} L</span></div><div className="h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-blue-600" style={{width:`${Math.min(100, seasonComparisonRows[0]?.olives ? row.olives / seasonComparisonRows[0].olives * 100 : 0)}%`}} /></div></div>)}</div> : <p className="py-8 text-center text-sm text-slate-500">{ar ? "لا توجد مواسم للمقارنة." : "Aucune saison à comparer."}</p>}
           </Panel>
         </div>
       </TabsContent>
