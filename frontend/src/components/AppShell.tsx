@@ -60,7 +60,6 @@ const NAV = [
   { to: "/clients", key: "clients", icon: BookUser, id: "nav-clients", color: "text-teal-300" },
   { to: "/factures", key: "factures", icon: ReceiptText, id: "nav-factures", color: "text-amber-300" },
   { to: "/reports", key: "reports", icon: BarChart3, id: "nav-reports", color: "text-fuchsia-300", admin: true },
-  { to: "/analytics", key: "analytics", icon: BarChart3, id: "nav-analytics", color: "text-cyan-300", admin: true },
   { to: "/workforce", key: "workforce", icon: CalendarCheck, id: "nav-workforce", color: "text-indigo-300", admin: true },
   { to: "/sms", key: "sms", icon: MessageSquareText, id: "nav-sms", color: "text-pink-300" },
   { to: "/cancellations", key: "cancellations", icon: Ban, id: "nav-cancellations", color: "text-red-300", admin: true },
