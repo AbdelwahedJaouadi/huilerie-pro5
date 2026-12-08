@@ -50,6 +50,44 @@ export default function Analytics() {
     enabled: !!isAdmin && !!start && !!end && start <= end,
     retry: false,
   });
+  const range = new URLSearchParams({ ...(start ? { start_date: start } : {}), ...(end ? { end_date: end } : {}) }).toString();
+  const rangeSuffix = range ? `?${range}` : "";
+  const accountingQuery = useQuery({ queryKey: ["analytics-accounting", start, end], queryFn: () => apiGet<any>(`/accounting/overview${rangeSuffix}`), enabled: !!isAdmin, retry: false, staleTime: 30_000 });
+  const expensesQuery = useQuery({ queryKey: ["analytics-expenses", start, end], queryFn: () => apiGet<any[]>(`/accounting/expenses${rangeSuffix}`), enabled: !!isAdmin, retry: false, staleTime: 30_000 });
+  const passiveQuery = useQuery({ queryKey: ["analytics-passive-incomes", start, end], queryFn: () => apiGet<any[]>(`/accounting/passive-incomes${rangeSuffix}`), enabled: !!isAdmin, retry: false, staleTime: 30_000 });
+  const treasuryQuery = useQuery({ queryKey: ["analytics-treasury", start, end], queryFn: () => apiGet<any>(`/accounting/treasury/movements?limit=500&offset=0${range ? `&${range}` : ""}`), enabled: !!isAdmin, retry: false, staleTime: 20_000 });
+  const workersQuery = useQuery({ queryKey: ["analytics-workers"], queryFn: () => apiGet<any>("/workforce/workers"), enabled: !!isAdmin, retry: false, staleTime: 30_000 });
+  const attendanceQuery = useQuery({ queryKey: ["analytics-attendance", start, end], queryFn: () => apiGet<any>(`/workforce/attendance?start_date=${encodeURIComponent(start)}&end_date=${encodeURIComponent(end)}`), enabled: !!isAdmin && !!start && !!end && start <= end, retry: false, staleTime: 30_000 });
+  const commercialSalesQuery = useQuery({ queryKey: ["analytics-gs-sales"], queryFn: () => apiGet<any>("/commercial/v1/sales-invoices?limit=500"), enabled: !!isAdmin, retry: false, staleTime: 30_000 });
+  const commercialPurchasesQuery = useQuery({ queryKey: ["analytics-olive-purchases"], queryFn: () => apiGet<any>("/commercial/v1/olive-purchases?limit=500"), enabled: !!isAdmin, retry: false, staleTime: 30_000 });
+  const productionRunsQuery = useQuery({ queryKey: ["analytics-production-runs"], queryFn: () => apiGet<any>("/commercial/v1/production-runs?limit=500"), enabled: !!isAdmin, retry: false, staleTime: 30_000 });
+  const asRows = (value: any): any[] => Array.isArray(value) ? value : Array.isArray(value?.items) ? value.items : Array.isArray(value?.rows) ? value.rows : Array.isArray(value?.data) ? value.data : Array.isArray(value?.results) ? value.results : [];
+  const accounting = accountingQuery.data;
+  const accountingSummary = accounting?.summary ?? {};
+  const expenses = asRows(expensesQuery.data);
+  const passiveIncomes = asRows(passiveQuery.data);
+  const treasuryRows = asRows(treasuryQuery.data?.rows ?? treasuryQuery.data);
+  const workers = asRows(workersQuery.data?.workers ?? workersQuery.data);
+  const attendanceRows = asRows(attendanceQuery.data?.records ?? attendanceQuery.data);
+  const gsSales = asRows(commercialSalesQuery.data);
+  const olivePurchases = asRows(commercialPurchasesQuery.data);
+  const productionRuns = asRows(productionRunsQuery.data);
+  const sumField = (rows: any[], fields: string[]) => rows.reduce((total, row) => total + fields.reduce((v, field) => v || Number(row?.[field] ?? 0), 0), 0);
+  const expenseTotal = sumField(expenses, ["amount_tnd", "amount"]);
+  const passiveTotal = sumField(passiveIncomes, ["amount_tnd", "amount"]);
+  const treasuryIn = treasuryRows.filter(row => row.direction === "IN").reduce((s, row) => s + Number(row.amount_tnd ?? 0), 0);
+  const treasuryOut = treasuryRows.filter(row => row.direction === "OUT").reduce((s, row) => s + Number(row.amount_tnd ?? 0), 0);
+  const collectedPressing = Number(accountingSummary.pressing_collected_total ?? 0);
+  const collectedGs = Number(accountingSummary.gs_sales_collected_total ?? 0);
+  const supplierOutstanding = Number(accountingSummary.supplier_olive_outstanding_total ?? 0);
+  const customerOlivePaid = Number(accountingSummary.customer_olive_paid_total ?? 0);
+  const attendanceMinutes = attendanceRows.reduce((s, row) => {
+    if (!row.check_in_at || !row.check_out_at) return s;
+    const minutes = (new Date(row.check_out_at).getTime() - new Date(row.check_in_at).getTime()) / 60000;
+    return s + (Number.isFinite(minutes) && minutes > 0 ? minutes : 0);
+  }, 0);
+  const workerCount = new Set(attendanceRows.map(row => row.worker_id).filter(Boolean)).size;
+
   const allLoads = loadsQuery.data ?? [];
   const seasons = [...new Set(allLoads.map((load) => load.season).filter(Boolean))].sort().reverse();
   const varieties = [...new Set(allLoads.map((load) => load.variety?.trim()).filter((value): value is string => !!value))].sort((a, b) => a.localeCompare(b, "fr"));
@@ -84,7 +122,7 @@ export default function Analytics() {
   const lowYieldRows = averageYieldByVariety.filter((row) => avgYield != null && (row.yield as number) < avgYield * 0.9);
   const missingVarietyKg = filtered.filter((load) => !load.variety?.trim()).reduce((sum, load) => sum + Number(load.olive_kg || 0), 0);
   const overdueLoads = filtered.filter((load) => ["pending", "pressing"].includes(load.status) && load.day < todayIso && (today.getTime() - new Date(load.day + "T12:00:00").getTime()) > 3 * 86400000);
-  const refresh = () => { void Promise.all([loadsQuery.refetch(), statsQuery.refetch(), reportQuery.refetch()]); };
+  const refresh = () => { void Promise.all([loadsQuery.refetch(), statsQuery.refetch(), reportQuery.refetch(), accountingQuery.refetch(), expensesQuery.refetch(), passiveQuery.refetch(), treasuryQuery.refetch(), workersQuery.refetch(), attendanceQuery.refetch(), commercialSalesQuery.refetch(), commercialPurchasesQuery.refetch(), productionRunsQuery.refetch()]); };
 
   if (me.isPending) return <div className="p-6 text-stone-500">{ar ? "جارٍ التحقق من الصلاحيات…" : "Vérification des autorisations…"}</div>;
   if (!isAdmin) return <div className="rounded-2xl border border-red-200 bg-red-50 p-5 text-red-800">{ar ? "هذه الصفحة متاحة للمدير فقط." : "Cette page est réservée à l’administrateur."}</div>;
@@ -139,15 +177,34 @@ export default function Analytics() {
       </TabsContent>
 
       <TabsContent value="commercial" className="mt-4 space-y-4">
-        <div className="grid gap-3 sm:grid-cols-3"><Metric title={ar ? "عدد الحمولات" : "Nombre de chargements"} value={fmtNum(filtered.length)} hint={ar ? "بعد تطبيق الفلاتر" : "Après filtrage"} icon={Factory} tone="border-blue-200 bg-blue-50 text-blue-950" /><Metric title={ar ? "حمولات مكتملة" : "Chargements terminés"} value={fmtNum(completed.length)} hint={ar ? "منجزة أو مسلمة" : "Terminés ou livrés"} icon={CheckCircle2} tone="border-emerald-200 bg-emerald-50 text-emerald-950" /><Metric title={ar ? "مداخيل الفترة" : "Recettes"} value={money} hint={ar ? "إن توفر تقرير الإيرادات" : "Si le rapport est disponible"} icon={Wallet} tone="border-violet-200 bg-violet-50 text-violet-950" /></div>
-        <Panel title={ar ? "النشاط حسب الفترة" : "Activité par période"} icon={BarChart3}>
-          {revenueRows.length ? <div className="h-72" dir="ltr"><ResponsiveContainer width="100%" height="100%"><BarChart data={revenueRows}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="period" fontSize={11} /><YAxis /><Tooltip /><Legend /><Bar dataKey="loads" name={ar ? "الحمولات" : "Chargements"} fill="#16834A" radius={[5,5,0,0]} /><Bar dataKey="revenue" name={ar ? "المداخيل" : "Recettes"} fill="#2563EB" radius={[5,5,0,0]} /></BarChart></ResponsiveContainer></div> : <p className="py-12 text-center text-sm text-slate-500">{ar ? "لا توجد بيانات." : "Aucune donnée."}</p>}
-        </Panel>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Metric title={ar ? "فواتير GS" : "Factures GS"} value={commercialSalesQuery.isError ? "—" : fmtNum(gsSales.length)} hint={ar ? "سجلات الفواتير المتاحة" : "Factures chargées"} icon={ReceiptText} tone="border-blue-200 bg-blue-50 text-blue-950" /><Metric title={ar ? "مشتريات الزيتون" : "Achats d’olives"} value={commercialPurchasesQuery.isError ? "—" : fmtNum(olivePurchases.length)} hint={ar ? "سجلات الشراء المتاحة" : "Dossiers d’achat chargés"} icon={Sprout} tone="border-emerald-200 bg-emerald-50 text-emerald-950" /><Metric title={ar ? "الحمولات" : "Chargements"} value={fmtNum(filtered.length)} hint={ar ? "حسب الفترة والفلاتر" : "Selon la période et les filtres"} icon={Factory} tone="border-amber-200 bg-amber-50 text-amber-950" /><Metric title={ar ? "المبلغ المدفوع لشراء زيتون الحرفاء" : "Achats olives clients payés"} value={accountingQuery.isError ? "—" : `${fmtMoney(customerOlivePaid)} TND`} hint={ar ? "من الملخص المحاسبي" : "Résumé comptable"} icon={Wallet} tone="border-violet-200 bg-violet-50 text-violet-950" /></div>
+        <div className="grid gap-4 xl:grid-cols-2">
+          <Panel title={ar ? "المداخيل حسب الشهر" : "Recettes par mois"} icon={BarChart3}>
+            {revenueRows.length ? <div className="h-64" dir="ltr"><ResponsiveContainer width="100%" height="100%"><BarChart data={revenueRows}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="period" fontSize={11} /><YAxis /><Tooltip /><Bar dataKey="revenue" name={ar ? "المداخيل" : "Recettes"} fill="#2563EB" radius={[5,5,0,0]} /></BarChart></ResponsiveContainer></div> : <p className="py-12 text-center text-sm text-slate-500">{reportQuery.isError ? (ar ? "تقرير المداخيل غير متاح." : "Rapport des recettes indisponible.") : (ar ? "لا توجد بيانات للفترة." : "Aucune donnée sur la période.")}</p>}
+          </Panel>
+          <Panel title={ar ? "حالة مصادر البيانات التجارية" : "Disponibilité des données commerciales"} icon={Activity}>
+            <ul className="space-y-2 text-sm">{[[ar?"فواتير GS":"Factures GS",commercialSalesQuery], [ar?"مشتريات الزيتون":"Achats d’olives",commercialPurchasesQuery], [ar?"الإنتاج":"Production",productionRunsQuery], [ar?"المحاسبة":"Comptabilité",accountingQuery]].map(([label,q]: any)=><li key={label} className="flex items-center justify-between border-b border-slate-100 pb-2"><span>{label}</span><span className={q.isError?"text-rose-700":"text-emerald-700"}>{q.isPending?(ar?"تحميل":"Chargement"):q.isError?(ar?"غير متاح":"Indisponible"):(ar?"متاح":"Disponible")}</span></li>)}</ul>
+          </Panel>
+        </div>
       </TabsContent>
 
       <TabsContent value="financial" className="mt-4 space-y-4">
-        <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"><strong>{ar ? "حدود النسخة الأولى:" : "Périmètre de cette première version :"}</strong> {ar ? "تعرض هذه الصفحة المداخيل المتاحة فقط. لن نسميها أرباحاً أو نتيجة صافية قبل ربط المصاريف وحركات الخزينة والديون والتحقق من عدم التكرار." : "Cette première version affiche les recettes disponibles uniquement. Elles ne sont pas présentées comme un bénéfice net tant que dépenses, trésorerie et dettes ne sont pas rapprochées."}</div>
-        <div className="grid gap-3 sm:grid-cols-2"><Metric title={ar ? "إيرادات الفترة" : "Recettes de la période"} value={money} hint={ar ? "من تقرير الإيرادات" : "Rapport des recettes"} icon={Wallet} tone="border-emerald-200 bg-emerald-50 text-emerald-950" /><Metric title={ar ? "مصاريف مؤكدة ضمن هذا التقرير" : "Dépenses consolidées"} value="—" hint={ar ? "تتطلب ربطاً محاسبياً موثقاً" : "Rapprochement comptable requis"} icon={AlertTriangle} tone="border-amber-200 bg-amber-50 text-amber-950" /></div>
+        {(accountingQuery.isError || expensesQuery.isError || treasuryQuery.isError) && <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{ar ? "بعض مصادر البيانات المالية غير متاحة؛ الأرقام الناقصة لا تُقدّر." : "Certaines sources financières sont indisponibles ; les montants manquants ne sont pas estimés."}</div>}
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <Metric title={ar ? "مداخيل العصر المقبوضة" : "Encaissements pressage"} value={accountingQuery.isError ? "—" : `${fmtMoney(collectedPressing)} TND`} hint={ar ? "المبالغ المقبوضة فعلياً" : "Montants réellement encaissés"} icon={Wallet} tone="border-emerald-200 bg-emerald-50 text-emerald-950" />
+          <Metric title={ar ? "مبيعات GS المقبوضة" : "Encaissements GS"} value={accountingQuery.isError ? "—" : `${fmtMoney(collectedGs)} TND`} hint={ar ? "المبالغ المقبوضة فعلياً" : "Montants réellement encaissés"} icon={TrendingUp} tone="border-blue-200 bg-blue-50 text-blue-950" />
+          <Metric title={ar ? "المصاريف المسجلة" : "Dépenses enregistrées"} value={expensesQuery.isError ? "—" : `${fmtMoney(expenseTotal)} TND`} hint={ar ? "من سجل المصاريف" : "Registre des dépenses"} icon={TrendingDown} tone="border-rose-200 bg-rose-50 text-rose-950" />
+          <Metric title={ar ? "ديون المزودين المتبقية" : "Dettes fournisseurs"} value={accountingQuery.isError ? "—" : `${fmtMoney(supplierOutstanding)} TND`} hint={ar ? "حسب الملخص المحاسبي" : "Selon le résumé comptable"} icon={AlertTriangle} tone="border-amber-200 bg-amber-50 text-amber-950" />
+        </div>
+        <div className="grid gap-4 xl:grid-cols-2">
+          <Panel title={ar ? "حركة الخزينة الفعلية" : "Flux de trésorerie enregistrés"} icon={Wallet}>
+            {treasuryQuery.isError ? <p className="text-sm text-amber-800">{ar ? "تعذر تحميل سجل الخزينة." : "Registre de trésorerie indisponible."}</p> : <div className="grid grid-cols-2 gap-3"><div className="rounded-xl bg-emerald-50 p-4"><p className="text-xs text-emerald-800">{ar ? "المقبوضات" : "Entrées"}</p><p className="mt-1 text-xl font-bold text-emerald-900">{fmtMoney(treasuryIn)} TND</p></div><div className="rounded-xl bg-rose-50 p-4"><p className="text-xs text-rose-800">{ar ? "المدفوعات" : "Sorties"}</p><p className="mt-1 text-xl font-bold text-rose-900">{fmtMoney(treasuryOut)} TND</p></div><p className="col-span-2 text-xs text-slate-500">{ar ? "هذه مجاميع الحركات المسجلة وليست رصيداً بنكياً مصادقاً عليه." : "Totaux des mouvements enregistrés, pas un solde bancaire certifié."}</p></div>}
+          </Panel>
+          <Panel title={ar ? "إيرادات إضافية" : "Revenus complémentaires"} icon={TrendingUp}>
+            <p className="text-2xl font-bold">{passiveQuery.isError ? "—" : `${fmtMoney(passiveTotal)} TND`}</p><p className="mt-1 text-xs text-slate-500">{ar ? "حسب سجل الإيرادات الإضافية" : "Selon le registre des revenus complémentaires"}</p>
+            <p className="mt-3 text-sm">{ar ? "لا يتم عرض صافي الربح هنا؛ فتكلفة المخزون وتقييمه وتسويات الديون تحتاج إلى احتساب محاسبي منفصل." : "Le bénéfice net n’est pas calculé ici : coût et valorisation du stock ainsi que règlements des dettes nécessitent une consolidation comptable."}</p>
+          </Panel>
+        </div>
       </TabsContent>
 
       <TabsContent value="production" className="mt-4 space-y-4">
@@ -159,15 +216,18 @@ export default function Analytics() {
       </TabsContent>
 
       <TabsContent value="performance" className="mt-4 space-y-4">
-        <Panel title={ar ? "مؤشرات الأداء والتنبيهات" : "Indicateurs de performance et alertes"} icon={Activity}>
+        <div className="grid gap-3 sm:grid-cols-3"><Metric title={ar ? "عدد العمال المسجلين" : "Effectif enregistré"} value={workersQuery.isError ? "—" : fmtNum(workers.length)} hint={ar ? "سجل الموارد البشرية" : "Registre du personnel"} icon={Factory} tone="border-blue-200 bg-blue-50 text-blue-950" /><Metric title={ar ? "العمال الحاضرون خلال الفترة" : "Travailleurs pointés"} value={attendanceQuery.isError ? "—" : fmtNum(workerCount)} hint={ar ? "عمال لديهم سجلات حضور" : "Avec pointage sur la période"} icon={CheckCircle2} tone="border-emerald-200 bg-emerald-50 text-emerald-950" /><Metric title={ar ? "ساعات العمل المكتملة" : "Heures pointées complètes"} value={attendanceQuery.isError ? "—" : `${fmtNum(attendanceMinutes / 60)} h`} hint={ar ? "لا تشمل سجلات الخروج الناقص" : "Hors pointages sans sortie"} icon={Activity} tone="border-amber-200 bg-amber-50 text-amber-950" /></div>
+        <Panel title={ar ? "مؤشرات الأداء والتنبيهات" : "Performance et recommandations"} icon={Activity}>
           <div className="space-y-3">
-            {lowYieldRows.map((row) => <div key={row.name} className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3"><TrendingDown className="mt-0.5 size-5 shrink-0 text-amber-700" /><div className="text-sm"><strong>{ar ? `مردودية ${row.name} أقل من المتوسط العام` : `Rendement inférieur à la moyenne : ${row.name}`}</strong><p className="mt-1 text-amber-900">{ar ? `المردودية ${fmtNum(row.yield)}% مقابل متوسط ${fmtNum(avgYield)}%. راجع عينات التحليل وجودة الزيتون وظروف العصر قبل تحديد السبب.` : `Rendement ${fmtNum(row.yield)}% contre ${fmtNum(avgYield)}% en moyenne. Vérifier les analyses, la qualité des olives et les conditions d’extraction avant de conclure.`}</p></div></div>)}
-            {overdueLoads.length > 0 && <div className="flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 p-3"><AlertTriangle className="mt-0.5 size-5 shrink-0 text-rose-700" /><div className="text-sm"><strong>{ar ? `${overdueLoads.length} حمولة ما زالت قيد الانتظار منذ أكثر من 3 أيام` : `${overdueLoads.length} chargement(s) en attente depuis plus de 3 jours`}</strong><p className="mt-1">{ar ? "راجع حالة العصر والتسليم لهذه الحمولات." : "Vérifier l’état de trituration et de livraison de ces chargements."}</p></div></div>}
-            {missingVarietyKg > 0 && <div className="flex items-start gap-3 rounded-xl border border-sky-200 bg-sky-50 p-3"><AlertTriangle className="mt-0.5 size-5 shrink-0 text-sky-700" /><div className="text-sm"><strong>{ar ? "بعض الحمولات دون تحديد نوع الزيتون" : "Variété non renseignée sur certains chargements"}</strong><p className="mt-1">{ar ? `${fmtNum(missingVarietyKg)} kg لا يمكن تصنيفها حسب الصنف. استكمل بيانات النوع لتحسين دقة التحليل.` : `${fmtNum(missingVarietyKg)} kg ne peuvent pas être ventilés par variété. Compléter la saisie pour fiabiliser l’analyse.`}</p></div></div>}
-            {!lowYieldRows.length && !overdueLoads.length && !missingVarietyKg && <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900"><CheckCircle2 className="size-5" />{ar ? "لا توجد تنبيهات وفق المؤشرات المتاحة والفلاتر الحالية." : "Aucune alerte selon les indicateurs disponibles et les filtres actuels."}</div>}
+            {lowYieldRows.map((row) => <div key={row.name} className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm"><strong>{ar ? `مردودية ${row.name} أقل من المتوسط` : `Rendement inférieur à la moyenne : ${row.name}`}</strong><p className="mt-1">{ar ? "راجع تحليل العينة ونضج الزيتون وظروف التشغيل قبل اعتماد السبب." : "Vérifier l’analyse d’échantillon, la maturité des olives et les conditions de traitement avant de conclure."}</p></div>)}
+            {missingVarietyKg > 0 && <div className="rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm"><strong>{ar ? "بيانات صنف ناقصة" : "Variété non renseignée"}</strong><p className="mt-1">{fmtNum(missingVarietyKg)} kg — {ar ? "استكمل الأصناف حتى لا تختلط نتائج المردودية." : "Compléter les variétés pour fiabiliser les comparaisons."}</p></div>}
+            {overdueLoads.length > 0 && <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm"><strong>{ar ? "حمولات متأخرة" : "Chargements en retard"}</strong><p className="mt-1">{fmtNum(overdueLoads.length)} — {ar ? "تحقق من حالة العصر والتسليم." : "Vérifier l’état de trituration et de livraison."}</p></div>}
+            {!lowYieldRows.length && !missingVarietyKg && !overdueLoads.length && <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">{ar ? "لا توجد تنبيهات إنتاجية وفق البيانات المتاحة." : "Aucune alerte de production selon les données disponibles."}</div>}
           </div>
         </Panel>
-        <p className="text-xs text-slate-500">{ar ? "التنبيهات مؤشرات للمراجعة وليست تشخيصاً تلقائياً لسبب المشكلة." : "Les alertes signalent des points à vérifier ; elles ne constituent pas un diagnostic automatique de la cause."}</p>
+        <Panel title={ar ? "متابعة الموارد البشرية" : "Suivi des ressources humaines"} icon={CalendarDays}>
+          {attendanceQuery.isError || workersQuery.isError ? <p className="text-sm text-amber-800">{ar ? "بيانات الحضور أو العمال غير متاحة." : "Données de pointage ou du personnel indisponibles."}</p> : <p className="text-sm text-slate-700">{ar ? `تم تحليل ${fmtNum(attendanceRows.length)} سجل حضور خلال الفترة المحددة.` : `${fmtNum(attendanceRows.length)} pointage(s) analysé(s) sur la période sélectionnée.`}</p>}
+        </Panel>
       </TabsContent>
 
       <TabsContent value="reports" className="mt-4 space-y-4">
