@@ -24,7 +24,6 @@ import Login from "@/pages/Login";
 import Help from "@/pages/Help";
 import Workforce from "@/pages/Workforce";
 import ManagerDashboard from "@/pages/ManagerDashboard";
-import Analytics from "@/pages/Analytics";
 
 export default function App() {
   return (
@@ -40,7 +39,7 @@ export default function App() {
           <Route path="/lab" element={<Lab />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/manager" element={<ManagerDashboard />} />
-          <Route path="/analytics" element={<Analytics />} />
+          <Route path="/analytics" element={<Navigate to="/settings?tab=analytics" replace />} />
           <Route path="/workforce" element={<Workforce />} />
           <Route path="/clients" element={<Clients />} />
           <Route path="/reports" element={<Reports />} />
