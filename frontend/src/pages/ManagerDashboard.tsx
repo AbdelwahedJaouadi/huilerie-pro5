@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Activity, AlertTriangle, Boxes, CalendarClock, ClipboardList, Factory, RefreshCw, ShoppingBasket, ShoppingCart, Wallet, type LucideIcon } from "lucide-react";
-import { apiGet, apiGetAllPages } from "@/lib/api";
+import { apiGet } from "@/lib/api";
 import { fmtMoney, fmtNum, useI18n } from "@/lib/i18n";
 import { useMe } from "@/lib/useMe";
 import { Button } from "@/components/ui/button";
@@ -119,7 +119,23 @@ export default function ManagerDashboard() {
   const isAdmin = me.data?.role === "admin";
   const stats = useQuery({ queryKey: ["manager-dashboard", "stats"], queryFn: () => apiGet<Stats>("/stats"), enabled: !!isAdmin, refetchInterval: 15_000 });
   const accounting = useQuery({ queryKey: ["manager-dashboard", "accounting"], queryFn: () => apiGet<Overview>("/accounting/overview"), enabled: !!isAdmin, refetchInterval: 30_000, retry: false });
-  const commercialProductionRuns = useQuery({ queryKey: ["manager-dashboard", "commercial-production-runs"], queryFn: () => apiGetAllPages<Row>("/commercial/v1/production-runs", 500), enabled: !!isAdmin, refetchInterval: 30_000, retry: false });
+  const commercialProductionRuns = useQuery<Row[]>({
+    queryKey: ["manager-dashboard", "commercial-production-runs"],
+    queryFn: async () => {
+      const response = await apiGet<unknown>("/commercial/v1/production-runs?limit=500");
+      if (Array.isArray(response)) return response as Row[];
+      if (response && typeof response === "object") {
+        const payload = response as Record<string, unknown>;
+        for (const key of ["items", "data", "results", "rows"]) {
+          if (Array.isArray(payload[key])) return payload[key] as Row[];
+        }
+      }
+      return [];
+    },
+    enabled: !!isAdmin,
+    refetchInterval: 30_000,
+    retry: false,
+  });
   const workers = useQuery({ queryKey: ["manager-dashboard", "workers"], queryFn: () => apiGet<WorkforceWorkersResponse>("/workforce/workers"), enabled: !!isAdmin, refetchInterval: 30_000 });
   const monthRange = tunisMonthRange();
   const attendance = useQuery({
@@ -168,7 +184,7 @@ export default function ManagerDashboard() {
   const nonTrituratedCount = customerOliveChargements.filter((purchase) => {
     const lotId = String(purchase.lot_id ?? "");
     if (!lotId) return true;
-    const relatedRuns = (commercialProductionRuns.data ?? []).filter((run) => {
+    const relatedRuns = (commercialProductionRuns.data ?? []).filter((run: Row) => {
       const inputIds = [
         run.source_olive_lot_id, run.input_lot_id, run.source_lot_id,
         ...(Array.isArray(run.input_lot_ids) ? run.input_lot_ids : []),
@@ -177,9 +193,9 @@ export default function ManagerDashboard() {
       ].filter(Boolean).map(String);
       return inputIds.includes(lotId);
     });
-    const pressedKg = relatedRuns.reduce((sum, run) => sum + (Array.isArray(run.inputs) ? run.inputs
+    const pressedKg = relatedRuns.reduce((sum: number, run: Row) => sum + (Array.isArray(run.inputs) ? run.inputs
       .filter((input: Row) => String(input.olive_lot_id ?? input.lot_id ?? "") === lotId)
-      .reduce((inputSum, input: Row) => inputSum + Number(input.quantity_kg ?? 0), 0) : 0), 0);
+      .reduce((inputSum: number, input: Row) => inputSum + Number(input.quantity_kg ?? 0), 0) : 0), 0);
     return pressedKg <= 0;
   }).length;
   const loading = stats.isPending || accounting.isPending;
