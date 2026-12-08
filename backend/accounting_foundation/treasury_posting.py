@@ -9,7 +9,7 @@ from bson.decimal128 import Decimal128
 
 from .treasury_preview import build_treasury_movement_preview
 
-SourceType = Literal["GS_SALE_PAYMENT", "GS_SUPPLIER_PAYMENT"]
+SourceType = Literal["GS_SALE_PAYMENT", "GS_SUPPLIER_PAYMENT", "CUSTOMER_PURCHASE_PAYMENT"]
 
 
 def _stable_id(namespace: str, season_code: str, source_type: str, source_id: str) -> str:
@@ -92,7 +92,7 @@ async def record_source_payment_movement(
             sale_payments=[source], sale_invoices=[invoice] if invoice else [],
             treasury_accounts=[account] if account else [],
         )
-    else:
+    elif source_type == "GS_SUPPLIER_PAYMENT":
         source = await db["commercial_supplier_olive_purchase_payments"].find_one(
             {"id": source_id, "season_code": season_code}, {"_id": 0}, session=session
         )
@@ -110,6 +110,25 @@ async def record_source_payment_movement(
             treasury_accounts=[account] if account else [],
         )
 
+    else:
+        source = await db["commercial_oil_purchase_payments"].find_one(
+            {"id": source_id, "season_code": season_code}, {"_id": 0}, session=session
+        )
+        if not source:
+            raise LookupError("Customer purchase payment not found in the active season")
+        purchase = await db["commercial_oil_purchase_documents"].find_one(
+            {"id": source.get("purchase_document_id"), "season_code": season_code},
+            {"_id": 0}, session=session,
+        )
+        account = await db["accounting_treasury_accounts"].find_one(
+            {"id": source.get("treasury_account_id")}, {"_id": 0}, session=session
+        ) if source.get("treasury_account_id") else None
+        preview = build_treasury_movement_preview(
+            customer_purchase_payments=[source],
+            customer_purchase_documents=[purchase] if purchase else [],
+            treasury_accounts=[account] if account else [],
+        )
+
     candidates = preview["candidates"]
     if len(candidates) != 1:
         raise ValueError("Treasury proposal could not be composed safely")
@@ -119,7 +138,8 @@ async def record_source_payment_movement(
         candidate, season_code=season_code, actor_user_id=actor_user_id,
         movement_id=movement_id, recorded_at=recorded_at,
     )
-    movement["source_document_id"] = source.get("invoice_id") if source_type == "GS_SALE_PAYMENT" else source.get("purchase_id")
+    movement["source_document_id"] = (source.get("invoice_id") if source_type == "GS_SALE_PAYMENT" else source.get("purchase_id") if source_type == "GS_SUPPLIER_PAYMENT" else source.get("purchase_document_id"))
+    movement["source_party_name_snapshot"] = candidate.get("party_name")
     await movement_collection.insert_one(movement, session=session)
     await db["accounting_treasury_movement_events"].insert_one({
         "id": _stable_id("event", season_code, source_type, source_id),
