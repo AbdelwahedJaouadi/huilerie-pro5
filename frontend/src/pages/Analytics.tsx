@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Activity, AlertTriangle, BarChart3, CalendarDays, CheckCircle2, Droplets, Factory, RefreshCw, Sprout, TrendingDown, TrendingUp, Wallet } from "lucide-react";
+import { Activity, AlertTriangle, BarChart3, CalendarDays, CheckCircle2, Droplets, Factory, RefreshCw, ReceiptText, Sprout, TrendingDown, TrendingUp, Wallet } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { apiGet } from "@/lib/api";
 import type { Load, RevenueReport, Stats } from "@/lib/types";
