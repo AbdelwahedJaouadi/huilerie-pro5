@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Activity, AlertTriangle, Boxes, CalendarClock, ClipboardList, Factory, RefreshCw, ShoppingBasket, ShoppingCart, Wallet, type LucideIcon } from "lucide-react";
-import { apiGet } from "@/lib/api";
+import { apiGet, apiGetAllPages } from "@/lib/api";
 import { fmtMoney, fmtNum, useI18n } from "@/lib/i18n";
 import { useMe } from "@/lib/useMe";
 import { Button } from "@/components/ui/button";
@@ -119,6 +119,7 @@ export default function ManagerDashboard() {
   const isAdmin = me.data?.role === "admin";
   const stats = useQuery({ queryKey: ["manager-dashboard", "stats"], queryFn: () => apiGet<Stats>("/stats"), enabled: !!isAdmin, refetchInterval: 15_000 });
   const accounting = useQuery({ queryKey: ["manager-dashboard", "accounting"], queryFn: () => apiGet<Overview>("/accounting/overview"), enabled: !!isAdmin, refetchInterval: 30_000, retry: false });
+  const commercialProductionRuns = useQuery({ queryKey: ["manager-dashboard", "commercial-production-runs"], queryFn: () => apiGetAllPages<Row>("/commercial/v1/production-runs", 500), enabled: !!isAdmin, refetchInterval: 30_000, retry: false });
   const workers = useQuery({ queryKey: ["manager-dashboard", "workers"], queryFn: () => apiGet<WorkforceWorkersResponse>("/workforce/workers"), enabled: !!isAdmin, refetchInterval: 30_000 });
   const monthRange = tunisMonthRange();
   const attendance = useQuery({
@@ -161,6 +162,26 @@ export default function ManagerDashboard() {
     : null;
   const gsChargements = (accounting.data?.supplier_olive_purchases ?? []).filter((purchase) => purchase.purchase_kind !== "OIL");
   const gsChargementCount = (status: string) => gsChargements.filter((purchase) => String(purchase.status ?? "").toUpperCase() === status).length;
+  const customerOliveChargements = (accounting.data?.customer_olive_purchases ?? []).filter((purchase) =>
+    purchase.document_type === "BAH" && purchase.product_kind === "OLIVE"
+  );
+  const nonTrituratedCount = customerOliveChargements.filter((purchase) => {
+    const lotId = String(purchase.lot_id ?? "");
+    if (!lotId) return true;
+    const relatedRuns = (commercialProductionRuns.data ?? []).filter((run) => {
+      const inputIds = [
+        run.source_olive_lot_id, run.input_lot_id, run.source_lot_id,
+        ...(Array.isArray(run.input_lot_ids) ? run.input_lot_ids : []),
+        ...(Array.isArray(run.consumed_lot_ids) ? run.consumed_lot_ids : []),
+        ...(Array.isArray(run.inputs) ? run.inputs.map((input: Row) => input.olive_lot_id ?? input.lot_id) : []),
+      ].filter(Boolean).map(String);
+      return inputIds.includes(lotId);
+    });
+    const pressedKg = relatedRuns.reduce((sum, run) => sum + (Array.isArray(run.inputs) ? run.inputs
+      .filter((input: Row) => String(input.olive_lot_id ?? input.lot_id ?? "") === lotId)
+      .reduce((inputSum, input: Row) => inputSum + Number(input.quantity_kg ?? 0), 0) : 0), 0);
+    return pressedKg <= 0;
+  }).length;
   const loading = stats.isPending || accounting.isPending;
   const failed = stats.isError || accounting.isError;
   const money = (v: unknown) => fmtMoney(Number(v ?? 0));
@@ -243,11 +264,12 @@ export default function ManagerDashboard() {
         <Link to="/loads?tab=chargement&chargement_section=olive-purchases" className="block rounded-2xl outline-none transition hover:-translate-y-0.5 hover:shadow-md focus-visible:ring-2 focus-visible:ring-sky-500">
           <section className="h-full rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-950 shadow-sm">
             <div className="flex items-center gap-2"><Boxes className="size-5 text-emerald-700" /><h2 className="font-bold">{ar ? "حالة الشحنات – التسيير التجاري" : "État des chargements – Gestion commerciale"}</h2></div>
-            <div className="mt-3 grid grid-cols-4 gap-2">
+            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
               <div><p className="text-xl font-bold tabular-nums">{accounting.data ? gsChargements.length : "—"}</p><p className="text-xs opacity-70">{ar ? "الإجمالي" : "Total"}</p></div>
               <div><p className="text-xl font-bold text-amber-700 tabular-nums">{accounting.data ? gsChargementCount("DRAFT") : "—"}</p><p className="text-xs opacity-70">{ar ? "مسودة" : "Brouillons"}</p></div>
               <div><p className="text-xl font-bold text-emerald-700 tabular-nums">{accounting.data ? gsChargementCount("APPROVED") : "—"}</p><p className="text-xs opacity-70">{ar ? "معتمد" : "Approuvés"}</p></div>
               <div><p className="text-xl font-bold text-rose-700 tabular-nums">{accounting.data ? gsChargementCount("CANCELLED") : "—"}</p><p className="text-xs opacity-70">{ar ? "ملغى" : "Annulés"}</p></div>
+              <div><p className="text-xl font-bold text-sky-700 tabular-nums">{accounting.data && !commercialProductionRuns.isPending && !commercialProductionRuns.isError ? fmtNum(nonTrituratedCount) : "—"}</p><p className="text-xs opacity-70">{ar ? "لم يُعصر بعد" : "Non trituré"}</p></div>
             </div>
           </section>
         </Link>
