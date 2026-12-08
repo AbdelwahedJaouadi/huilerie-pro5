@@ -90,7 +90,7 @@ def _candidate(
         "source_type": source_type,
         "source_id": source_id,
         "source_document_number": source.get("document_number") or source.get("payment_number") or source.get("invoice_number"),
-        "party_name": source.get("party_name") or source.get("client_name") or source.get("buyer_name") or source.get("supplier_name"),
+        "party_name": source.get("party_name") or source.get("client_name") or source.get("buyer_name") or source.get("supplier_name") or source.get("customer_name"),
         "description": source.get("description") or source.get("notes") or source.get("paid_by"),
         "external_reference": source.get("external_reference"),
         "business_date": business_date or None,
@@ -105,7 +105,7 @@ def _candidate(
         "party_id": str(source.get(party_field)) if source.get(party_field) else None,
         "party_phone": source.get("party_phone") or source.get("client_phone") or source.get("buyer_phone") or source.get("supplier_phone"),
         "party_address": source.get("party_address") or source.get("buyer_address") or source.get("supplier_address"),
-        "linked_document_id": source.get("invoice_id") or source.get("purchase_id"),
+        "linked_document_id": source.get("invoice_id") or source.get("purchase_id") or source.get("purchase_document_id"),
         "linked_document_number": source.get("invoice_number") or source.get("purchase_number") or source.get("document_number"),
         "linked_document_date": source.get("invoice_date") or source.get("purchase_date") or source.get("sale_date") or source.get("day") or source.get("created_at"),
         "linked_document_total": source.get("invoice_total"),
@@ -127,6 +127,8 @@ def build_treasury_movement_preview(
     supplier_purchases: Iterable[dict[str, Any]] = (),
     treasury_accounts: Iterable[dict[str, Any]] = (),
     traditional_receipts: Iterable[dict[str, Any]] = (),
+    customer_purchase_payments: Iterable[dict[str, Any]] = (),
+    customer_purchase_documents: Iterable[dict[str, Any]] = (),
 ) -> dict[str, Any]:
     """Compose bounded source rows into non-posting treasury movement proposals."""
     account_rows = list(treasury_accounts)
@@ -135,6 +137,7 @@ def build_treasury_movement_preview(
     unresolved: list[dict[str, Any]] = []
     invoices_by_id = {str(row.get("id")): row for row in sale_invoices if row.get("id")}
     purchases_by_id = {str(row.get("id")): row for row in supplier_purchases if row.get("id")}
+    customer_purchases_by_id = {str(row.get("id")): row for row in customer_purchase_documents if row.get("id")}
 
     for row in sale_payments:
         candidate = _candidate(
@@ -179,6 +182,34 @@ def build_treasury_movement_preview(
             candidate["blocking_reasons"] = sorted(set(candidate["blocking_reasons"]))
             candidate["eligibility"] = "BLOCKED"
         candidates.append(candidate)
+    for row in customer_purchase_payments:
+        candidate = _candidate(
+            source_type="CUSTOMER_PURCHASE_PAYMENT", source=row, amount_field="amount_tnd",
+            date_field="payment_date", direction="OUT", party_field="customer_id", accounts=accounts,
+        )
+        purchase = customer_purchases_by_id.get(str(row.get("purchase_document_id") or ""))
+        if (
+            not purchase
+            or purchase.get("document_type") != "BAH"
+            or purchase.get("product_kind") != row.get("product_kind")
+            or purchase.get("payment_status") not in {"PAID", "PARTIALLY_PAID"}
+        ):
+            candidate["blocking_reasons"].append("CUSTOMER_PURCHASE_DOCUMENT_LINK_INVALID")
+        elif (
+            not row.get("customer_id")
+            or row.get("customer_id") != purchase.get("customer_id")
+            or row.get("transfer_id") != purchase.get("transfer_id")
+        ):
+            candidate["blocking_reasons"].append("CUSTOMER_PURCHASE_PAYMENT_LINK_MISMATCH")
+        candidate["party_name"] = (purchase or {}).get("customer_name") or candidate.get("party_name")
+        candidate["linked_document_id"] = (purchase or {}).get("id")
+        candidate["linked_document_number"] = (purchase or {}).get("document_number") or candidate.get("source_document_number")
+        candidate["linked_document_date"] = (purchase or {}).get("purchase_date") or (purchase or {}).get("created_at")
+        if candidate["blocking_reasons"]:
+            candidate["blocking_reasons"] = sorted(set(candidate["blocking_reasons"]))
+            candidate["eligibility"] = "BLOCKED"
+        candidates.append(candidate)
+
     for row in traditional_receipts:
         candidate = _candidate(
             source_type="TRADITIONAL_RECEIPT", source=row, amount_field="amount",
