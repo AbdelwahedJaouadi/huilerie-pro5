@@ -33,6 +33,25 @@ def _decimal(value: Any) -> Decimal:
     return value.to_decimal() if hasattr(value, "to_decimal") else Decimal(str(value or "0"))
 
 
+
+async def _resolve_customer_purchase_treasury_account(db: Any, method: str, *, session: Any) -> dict[str, Any] | None:
+    """Resolve an unambiguous active TND cash/bank account for a customer settlement."""
+    accounts = db["accounting_treasury_accounts"]
+    if not await accounts.count_documents({}, session=session):
+        return None
+    expected_type = "CASH" if method == "CASH" else "BANK"
+    matches = await accounts.find(
+        {"active": True, "account_type": expected_type, "currency": "TND"},
+        {"_id": 0, "id": 1, "account_type": 1, "currency": 1},
+        session=session,
+    ).to_list(2)
+    if len(matches) == 1:
+        return matches[0]
+    if len(matches) > 1:
+        raise ValueError(f"Select a {expected_type.lower()} treasury account; more than one active TND account exists")
+    raise ValueError(f"No active TND {expected_type.lower()} treasury account is configured")
+
+
 async def create_oil_purchase_document_for_transfer(
     db: Any, movement: dict[str, Any], draft: Any, *,
     season_code: str, actor_user_id: str, created_at: datetime, session: Any,
@@ -184,6 +203,9 @@ async def create_oil_purchase_document_for_transfer(
     await db["commercial_oil_purchase_documents"].insert_one(document, session=session)
 
     if paid > 0:
+        initial_treasury_account = await _resolve_customer_purchase_treasury_account(
+            db, draft.initial_payment_method, session=session
+        ) if draft.initial_payment_method else None
         payment_id = _stable_id(f"{purchase_namespace}-initial-payment", movement["id"])
         payment_number = await reserve_document_number(
             db["commercial_counters"], season_code, "RPA", session=session
@@ -201,6 +223,8 @@ async def create_oil_purchase_document_for_transfer(
             "amount_tnd": Decimal128(paid),
             "payment_date": (draft.initial_payment_date or now.date()).isoformat(),
             "method": draft.initial_payment_method,
+            "treasury_account_id": initial_treasury_account["id"] if initial_treasury_account else None,
+            "treasury_allocation_status": "MAPPED" if initial_treasury_account else "UNALLOCATED",
             "reference": draft.initial_payment_reference,
             "currency": "TND",
             "idempotency_scope": f"{season_code}:{actor_user_id}",
@@ -212,6 +236,12 @@ async def create_oil_purchase_document_for_transfer(
             "created_at": now,
         }
         await db["commercial_oil_purchase_payments"].insert_one(payment, session=session)
+        if initial_treasury_account:
+            await record_source_payment_movement(
+                db, source_type="CUSTOMER_PURCHASE_PAYMENT", source_id=payment_id,
+                season_code=season_code, actor_user_id=actor_user_id,
+                recorded_at=now, session=session,
+            )
     movement["customer_purchase_document_id"] = purchase_id
     movement["customer_purchase_document_number"] = number
     if product_kind == "OIL":
@@ -316,6 +346,7 @@ async def record_oil_purchase_payment(
     if amount > outstanding:
         raise ValueError("Payment exceeds the amount owed to the customer")
 
+    treasury_account = await _resolve_customer_purchase_treasury_account(db, draft.method, session=session)
     number = await reserve_document_number(
         db["commercial_counters"], season_code, "RPA", session=session
     )
@@ -333,6 +364,8 @@ async def record_oil_purchase_payment(
         "amount_tnd": Decimal128(amount),
         "payment_date": draft.payment_date.isoformat(),
         "method": draft.method,
+        "treasury_account_id": treasury_account["id"] if treasury_account else None,
+        "treasury_allocation_status": "MAPPED" if treasury_account else "UNALLOCATED",
         "reference": draft.reference,
         "currency": "TND",
         "notes": draft.notes,
@@ -370,6 +403,12 @@ async def record_oil_purchase_payment(
     )
     if movement_update.matched_count != 1:
         raise ValueError("The source ownership transfer record is missing; payment was rolled back")
+    if treasury_account:
+        await record_source_payment_movement(
+            db, source_type="CUSTOMER_PURCHASE_PAYMENT", source_id=payment_id,
+            season_code=season_code, actor_user_id=actor_user_id,
+            recorded_at=now, session=session,
+        )
     await db["commercial_audit_events"].insert_one({
         "id": audit_event_id,
         "entity_type": "commercial_oil_purchase" if purchase.get("product_kind", "OIL") == "OIL" else "commercial_customer_purchase",
