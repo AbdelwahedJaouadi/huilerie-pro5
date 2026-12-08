@@ -81,7 +81,7 @@ export default function Analytics() {
   const revenue = reportQuery.data?.total?.revenue;
   const revenueAvailable = revenue != null && !reportQuery.isError;
   const averageYieldByVariety = avgYield == null ? [] : varietyRows.filter((row) => row.yield != null && row.name !== (ar ? "غير محدد" : "Non renseignée"));
-  const lowYieldRows = averageYieldByVariety.filter((row) => (row.yield as number) < avgYield * 0.9);
+  const lowYieldRows = averageYieldByVariety.filter((row) => avgYield != null && (row.yield as number) < avgYield * 0.9);
   const missingVarietyKg = filtered.filter((load) => !load.variety?.trim()).reduce((sum, load) => sum + Number(load.olive_kg || 0), 0);
   const overdueLoads = filtered.filter((load) => ["pending", "pressing"].includes(load.status) && load.day < todayIso && (today.getTime() - new Date(load.day + "T12:00:00").getTime()) > 3 * 86400000);
   const refresh = () => { void Promise.all([loadsQuery.refetch(), statsQuery.refetch(), reportQuery.refetch()]); };
