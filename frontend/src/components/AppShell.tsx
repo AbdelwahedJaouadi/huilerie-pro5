@@ -455,6 +455,20 @@ export default function AppShell() {
           };
           if (message.type === "data_changed") {
             void queryClient.invalidateQueries();
+          } else if (message.type === "olive_purchase_created") {
+            const weight = Number(message.olive_kg);
+            const weightLabel = Number.isFinite(weight) && weight > 0
+              ? `${weight.toLocaleString(lang === "ar" ? "ar-TN" : "fr-FR")} kg`
+              : "";
+            const partyType = message.party_type === "CUSTOMER"
+              ? (lang === "ar" ? "حريف" : "client")
+              : (lang === "ar" ? "مزوّد" : "fournisseur");
+            const partyName = String(message.party_name || "");
+            const code = String(message.code || "");
+            toast.success(
+              lang === "ar" ? `شراء زيتون من ${partyType}: ${partyName}` : `Achat d’olives auprès du ${partyType} : ${partyName}`,
+              { description: [code, weightLabel].filter(Boolean).join(" · "), duration: 9000 },
+            );
           } else if (message.type === "load_created") {
             const weight = Number(message.olive_kg);
             const details = [
