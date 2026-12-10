@@ -252,7 +252,7 @@ async def create_load(body: LoadCreate, response: Response, user: dict = Depends
 
 
 @router.get("/loads", response_model=list[Load])
-async def list_loads(q: str = "", status: str = "", season: str = "", worker: str = "", user: dict = Depends(current_user)):
+async def list_loads(q: str = "", status: str = "", season: str = "", worker: str = "", limit: int = Query(500, ge=1, le=5000), offset: int = Query(0, ge=0), user: dict = Depends(current_user)):
     flt: dict = await season_filter(season)
     # A fully transferred load is no longer an active customer load.
     flt["ownership_transferred"] = {"$ne": True}
@@ -278,7 +278,7 @@ async def list_loads(q: str = "", status: str = "", season: str = "", worker: st
         flt["cancelled"] = {"$ne": True}
     elif status == "cancelled":
         flt["cancelled"] = True
-    docs = await db.loads.find(flt, {"_id": 0}).sort("created_at", -1).to_list(500)
+    docs = await db.loads.find(flt, {"_id": 0}).sort("created_at", -1).skip(offset).to_list(limit)
     labs = await _labs_for([d["id"] for d in docs])
     return [to_load(d, user, labs.get(d["id"])) for d in docs]
 
