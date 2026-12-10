@@ -88,7 +88,7 @@ export function LangToggle({ className }: { className?: string }) {
 function BottomNav({ isAdmin, revealEnabled, pendingLabCount, premium }: { isAdmin: boolean; revealEnabled: boolean; pendingLabCount: number | undefined; premium: boolean }) {
   const { t, lang } = useI18n();
   return (
-    <div className={cn("no-print group fixed inset-x-0 bottom-0 z-40", revealEnabled ? "h-3" : "")}>
+    <div className={cn("no-print hidden lg:block group fixed inset-x-0 bottom-0 z-40", revealEnabled ? "h-3" : "")}>
       <nav
         data-testid="bottom-nav"
         className={cn(cn("absolute inset-x-0 bottom-0 translate-y-1 shadow-[0_-8px_24px_rgba(20,35,22,0.20)] backdrop-blur-xl transition-opacity duration-700 ease-in-out motion-reduce:transition-none", premium ? "border-t border-emerald-900/10 bg-[#FFFDF5]/95" : "border-t border-[#CFE3C4]/30 bg-[#1E2B20]/80"), revealEnabled ? "opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto" : "opacity-100")}
