@@ -10,7 +10,7 @@ from typing import Optional
 from zoneinfo import ZoneInfo
 
 from bson.decimal128 import Decimal128
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pymongo.errors import DuplicateKeyError
 
 from lib.auth import current_user, require_admin
@@ -141,7 +141,7 @@ async def _existing_idempotent_load(actor_id: str, key: str, fingerprint: str, u
 
 
 @router.post("/loads", response_model=Load)
-async def create_load(body: LoadCreate, user: dict = Depends(current_user)):
+async def create_load(body: LoadCreate, response: Response, user: dict = Depends(current_user)):
     phone = re.sub(r"\s+", "", body.phone)
     net_kg = derive_net_weight_kg(body.gross_weight_kg, body.tare_weight_kg) if body.gross_weight_kg is not None else Decimal(str(body.olive_kg))
     idempotency_key = (body.idempotency_key or "").strip()
@@ -242,7 +242,12 @@ async def create_load(body: LoadCreate, user: dict = Depends(current_user)):
 
     committed_doc.pop("_id", None)
     if created:
-        await send_load_sms(committed_doc, "arrival")
+        response.headers["X-Load-Code"] = str(committed_doc.get("code") or "")
+        response.headers["X-Load-Olive-Kg"] = str(committed_doc.get("olive_kg") or "")
+        try:
+            await send_load_sms(committed_doc, "arrival")
+        except Exception:
+            log.exception("Arrival SMS failed for newly created load %s", committed_doc.get("code"))
     return to_load(committed_doc, user)
 
 
