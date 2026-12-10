@@ -120,7 +120,7 @@ function BottomNav({ isAdmin, revealEnabled, pendingLabCount, premium }: { isAdm
                   </span>
                 )}
               </span>
-              <span className="whitespace-nowrap">{n.key === "factures" ? (lang === "ar" ? "الفواتير" : "Factures") : t(MENU_LABEL[n.key] ?? n.key)}</span>
+              <span className="hidden whitespace-nowrap sm:inline">{n.key === "factures" ? (lang === "ar" ? "الفواتير" : "Factures") : t(MENU_LABEL[n.key] ?? n.key)}</span>
             </NavLink>
           ))}
         </div>
@@ -192,6 +192,38 @@ function CommercialHeaderMenu({ lang }: { lang: string }) {
     </div>
   );
 }
+function MobileNavigation({ isAdmin, lang }: { isAdmin: boolean; lang: string }) {
+  const [open, setOpen] = useState(false);
+  const ar = lang === "ar";
+  const { t } = useI18n();
+  return (
+    <>
+      <button type="button" aria-label={ar ? "فتح القائمة الرئيسية" : "Ouvrir le menu principal"} aria-expanded={open} aria-controls="mobile-primary-navigation" data-testid="mobile-navigation-trigger" onClick={() => setOpen(true)} className="grid size-9 shrink-0 place-items-center rounded-lg border border-stone-200 bg-white text-stone-800 shadow-sm md:hidden">
+        <Menu className="size-5" />
+      </button>
+      {open && (
+        <div className="fixed inset-0 z-[80] md:hidden" data-testid="mobile-navigation-overlay">
+          <button type="button" aria-label={ar ? "إغلاق القائمة" : "Fermer le menu"} className="absolute inset-0 bg-black/45" onClick={() => setOpen(false)} />
+          <nav id="mobile-primary-navigation" aria-label={ar ? "القائمة الرئيسية" : "Navigation principale"} dir={ar ? "rtl" : "ltr"} className={cn("absolute inset-y-0 w-[min(86vw,21rem)] overflow-y-auto bg-[#F9F8F3] p-4 shadow-2xl", ar ? "right-0" : "left-0")}>
+            <div className="mb-4 flex items-center justify-between border-b border-stone-200 pb-3">
+              <span className="text-base font-bold text-stone-900">{ar ? "القائمة الرئيسية" : "Menu principal"}</span>
+              <button type="button" aria-label={ar ? "إغلاق" : "Fermer"} onClick={() => setOpen(false)} className="grid size-9 place-items-center rounded-lg text-stone-600 hover:bg-stone-200"><X className="size-5" /></button>
+            </div>
+            <div className="space-y-1">
+              {NAV.filter((n) => !("admin" in n) || isAdmin).map((n) => (
+                <NavLink key={n.to} to={n.to} end={n.to === "/"} data-testid={`mobile-${n.id}`} onClick={() => setOpen(false)} className={({ isActive }) => cn("flex min-h-12 items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold transition-colors", isActive ? "bg-[#1F3A24] text-white shadow-sm" : "text-stone-800 hover:bg-emerald-50")}>
+                  <n.icon className={cn("size-5 shrink-0", n.color)} />
+                  <span>{n.key === "factures" ? (ar ? "الفواتير" : "Factures") : t(MENU_LABEL[n.key] ?? n.key)}</span>
+                </NavLink>
+              ))}
+            </div>
+          </nav>
+        </div>
+      )}
+    </>
+  );
+}
+
 function HeaderAppearanceMenu() {
   const { mode, setMode } = useTheme();
   const { lang } = useI18n();
@@ -527,7 +559,7 @@ export default function AppShell() {
         <div className={cn("group fixed inset-x-0 top-0 z-50", navRevealEnabled ? "h-3" : "")}>
         <header className={cn("app-topbar-header border-b border-stone-200/70 bg-[#F9F8F3]/95 shadow-sm backdrop-blur-none transition-opacity duration-700 ease-in-out motion-reduce:transition-none", navRevealEnabled ? "opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto" : "opacity-100")}>
           <div className="relative mx-auto flex max-w-7xl items-center gap-2 px-3 py-1 md:px-6">
-            <div dir="ltr" className="flex min-w-0 flex-1 items-center gap-3">
+            <div dir="ltr" className="flex min-w-0 flex-1 items-center gap-3">\n              <MobileNavigation isAdmin={isAdmin} lang={lang} />
               <div className="flex min-w-0 flex-col items-start gap-0.5" data-testid="commercial-header-section">
                 <CommercialHeaderMenu lang={lang} />
               </div>
