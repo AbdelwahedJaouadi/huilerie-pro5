@@ -38,21 +38,25 @@ app = FastAPI(lifespan=lifespan)
 
 # WebSocket clients are kept in memory. Render currently runs this service as one
 # instance; use a shared pub/sub broker before scaling the backend horizontally.
-active_connections: set[WebSocket] = set()
+active_connections: dict[WebSocket, str] = {}
 broadcast_lock = asyncio.Lock()
 
 
-async def broadcast_data_change(resource: str) -> None:
-    payload = {"type": "data_changed", "resource": resource}
+async def _broadcast(payload: dict, exclude_device_id: str | None = None) -> None:
     async with broadcast_lock:
-        connections = tuple(active_connections)
-        results = await asyncio.gather(
-            *(connection.send_json(payload) for connection in connections),
-            return_exceptions=True,
-        )
+        connections = tuple(connection for connection, device_id in active_connections.items() if not exclude_device_id or device_id != exclude_device_id)
+        results = await asyncio.gather(*(connection.send_json(payload) for connection in connections), return_exceptions=True)
         for connection, result in zip(connections, results):
             if isinstance(result, Exception):
-                active_connections.discard(connection)
+                active_connections.pop(connection, None)
+
+
+async def broadcast_data_change(resource: str) -> None:
+    await _broadcast({"type": "data_changed", "resource": resource})
+
+
+async def broadcast_load_created(code: str, olive_kg: str, exclude_device_id: str | None) -> None:
+    await _broadcast({"type": "load_created", "code": code, "olive_kg": olive_kg}, exclude_device_id=exclude_device_id)
 
 
 @app.websocket("/api/realtime")
@@ -83,15 +87,16 @@ async def realtime_updates(websocket: WebSocket):
             await websocket.close(code=4401)
             return
 
+    device_id = (websocket.query_params.get("device_id") or "").strip()[:128]
     await websocket.accept()
-    active_connections.add(websocket)
+    active_connections[websocket] = device_id
     try:
         while True:
             await websocket.receive_text()
     except WebSocketDisconnect:
         pass
     finally:
-        active_connections.discard(websocket)
+        active_connections.pop(websocket, None)
 
 
 @app.middleware("http")
@@ -103,6 +108,14 @@ async def notify_other_devices_after_mutations(request, call_next):
         and response.status_code < 400
         and not request.url.path.startswith("/api/auth/")
     ):
+        if request.method == "POST" and request.url.path == "/api/loads":
+            code = response.headers.get("X-Load-Code")
+            if code:
+                await broadcast_load_created(
+                    code=code,
+                    olive_kg=response.headers.get("X-Load-Olive-Kg", ""),
+                    exclude_device_id=request.headers.get("x-device-id"),
+                )
         resource = request.url.path.removeprefix("/api/").split("/", 1)[0]
         await broadcast_data_change(resource or "all")
     return response
