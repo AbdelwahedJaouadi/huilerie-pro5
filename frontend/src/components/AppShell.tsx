@@ -194,8 +194,16 @@ function CommercialHeaderMenu({ lang }: { lang: string }) {
 }
 function MobileNavigation({ isAdmin, lang }: { isAdmin: boolean; lang: string }) {
   const [open, setOpen] = useState(false);
+  const [gsOpen, setGsOpen] = useState(true);
   const ar = lang === "ar";
   const { t } = useI18n();
+  const gsItems = [
+    { label: ar ? "المشتريات" : "Achats", tab: "procurement" },
+    { label: ar ? "الإنتاج" : "Production", tab: "production" },
+    { label: ar ? "التحويلات" : "Transferts", tab: "transfers" },
+    { label: ar ? "المبيعات" : "Ventes", tab: "sales" },
+    { label: ar ? "المحاسبة" : "Comptabilité", tab: "accounting" },
+  ];
   return (
     <>
       <button type="button" aria-label={ar ? "فتح القائمة الرئيسية" : "Ouvrir le menu principal"} aria-expanded={open} aria-controls="mobile-primary-navigation" data-testid="mobile-navigation-trigger" onClick={() => setOpen(true)} className="grid size-9 shrink-0 place-items-center rounded-lg border border-stone-200 bg-white text-stone-800 shadow-sm md:hidden">
@@ -210,6 +218,21 @@ function MobileNavigation({ isAdmin, lang }: { isAdmin: boolean; lang: string })
               <button type="button" aria-label={ar ? "إغلاق" : "Fermer"} onClick={() => setOpen(false)} className="grid size-9 place-items-center rounded-lg text-stone-600 hover:bg-stone-200"><X className="size-5" /></button>
             </div>
             <div className="space-y-1">
+              <section className="mb-2 overflow-hidden rounded-xl border border-emerald-200 bg-white" data-testid="mobile-gs-section">
+                <button type="button" aria-expanded={gsOpen} data-testid="mobile-gs-toggle" onClick={() => setGsOpen((value) => !value)} className="flex min-h-12 w-full items-center justify-between bg-emerald-800 px-3 py-2 text-sm font-bold text-white">
+                  <span>GS</span>
+                  <ChevronDown className={cn("size-4 transition-transform", gsOpen && "rotate-180")} />
+                </button>
+                {gsOpen && (
+                  <div className="space-y-0.5 p-1.5">
+                    {gsItems.map((item) => (
+                      <NavLink key={item.tab} to={`/commercial?tab=${item.tab}`} data-testid={`mobile-gs-${item.tab}`} onClick={() => setOpen(false)} className={({ isActive }) => cn("block rounded-lg px-3 py-2.5 text-sm font-semibold", isActive ? "bg-emerald-700 text-white" : "text-stone-800 hover:bg-emerald-50")}>
+                        {item.label}
+                      </NavLink>
+                    ))}
+                  </div>
+                )}
+              </section>
               {NAV.filter((n) => !("admin" in n) || isAdmin).map((n) => (
                 <NavLink key={n.to} to={n.to} end={n.to === "/"} data-testid={`mobile-${n.id}`} onClick={() => setOpen(false)} className={({ isActive }) => cn("flex min-h-12 items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold transition-colors", isActive ? "bg-[#1F3A24] text-white shadow-sm" : "text-stone-800 hover:bg-emerald-50")}>
                   <n.icon className={cn("size-5 shrink-0", n.color)} />
