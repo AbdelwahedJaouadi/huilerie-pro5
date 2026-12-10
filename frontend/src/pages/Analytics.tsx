@@ -42,7 +42,7 @@ export default function Analytics() {
   const [season, setSeason] = useState("all");
   const [variety, setVariety] = useState("all");
   const [tab, setTab] = useState<Tab>("overview");
-  const loadsQuery = useQuery({ queryKey: ["analytics-loads-all-seasons"], queryFn: () => apiGet<Load[]>("/loads?season=all&limit=1000"), enabled: !!isAdmin, staleTime: 30_000 });
+  const loadsQuery = useQuery({ queryKey: ["analytics-loads-all-seasons"], queryFn: () => apiGet<Load[]>("/loads?season=all&limit=5000"), enabled: !!isAdmin, staleTime: 30_000 });
   const millVarietiesQuery = useQuery({ queryKey: ["analytics-mill-varieties"], queryFn: () => apiGet<Varieties>("/varieties"), enabled: !!isAdmin, staleTime: 60_000 });
   const statsQuery = useQuery({ queryKey: ["analytics-stats"], queryFn: () => apiGet<Stats>("/stats"), enabled: !!isAdmin, staleTime: 30_000 });
   const reportQuery = useQuery({
