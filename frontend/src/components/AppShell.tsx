@@ -34,7 +34,8 @@ import {
 } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { API_ORIGIN, apiGet, apiPut } from "@/lib/api";
+import { toast } from "sonner";
+import { API_ORIGIN, apiGet, apiPut, getDeviceId } from "@/lib/api";
 import type { MillInfo, Stats } from "@/lib/types";
 import { useI18n } from "@/lib/i18n";
 import { useMe } from "@/lib/useMe";
@@ -433,7 +434,7 @@ export default function AppShell() {
     const connect = () => {
       if (disposed) return;
       const wsOrigin = API_ORIGIN.replace(/^http/, "ws");
-      const currentSocket = new WebSocket(`${wsOrigin}/api/realtime`);
+      const currentSocket = new WebSocket(`${wsOrigin}/api/realtime?device_id=${encodeURIComponent(getDeviceId())}`);
       socket = currentSocket;
 
       currentSocket.onopen = () => {
@@ -447,9 +448,23 @@ export default function AppShell() {
 
       currentSocket.onmessage = (event) => {
         try {
-          const message = JSON.parse(String(event.data)) as { type?: string };
+          const message = JSON.parse(String(event.data)) as {
+            type?: string;
+            code?: string;
+            olive_kg?: string | number;
+          };
           if (message.type === "data_changed") {
             void queryClient.invalidateQueries();
+          } else if (message.type === "load_created") {
+            const weight = Number(message.olive_kg);
+            const details = [
+              message.code ? `N° ${message.code}` : "",
+              Number.isFinite(weight) && weight > 0 ? `${weight.toLocaleString(lang === "ar" ? "ar-TN" : "fr-FR")} kg` : "",
+            ].filter(Boolean).join(" · ");
+            toast.success(
+              lang === "ar" ? "حمولة زيتون جديدة دخلت المعصرة" : "Nouvelle charge d’olives reçue à l’huilerie",
+              { description: details || undefined, duration: 9000 }
+            );
           }
         } catch {
           // Ignore malformed or non-event messages.
