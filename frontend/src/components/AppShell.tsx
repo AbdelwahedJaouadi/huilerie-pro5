@@ -484,6 +484,8 @@ export default function AppShell() {
             type?: string;
             code?: string;
             olive_kg?: string | number;
+            party_type?: string;
+            party_name?: string;
           };
           if (message.type === "data_changed") {
             void queryClient.invalidateQueries();
