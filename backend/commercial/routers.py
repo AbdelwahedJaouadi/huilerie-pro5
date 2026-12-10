@@ -12,13 +12,14 @@ import os
 import re
 import uuid
 from datetime import date, datetime, timezone
+from urllib.parse import quote
 from decimal import Decimal
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from bson.decimal128 import Decimal128
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from fastapi.responses import StreamingResponse
 from pymongo.errors import DuplicateKeyError
 
@@ -1824,6 +1825,7 @@ async def list_sale_payments(
 @router.post("/olive-receptions", status_code=201)
 async def create_olive_reception_purchase(
     command: OliveReceptionPurchaseCommand,
+    response: Response,
     user: dict = Depends(current_user),
 ):
     """Create supplier (when requested), purchase, traceability lot and stock receipt in one transaction."""
@@ -1948,7 +1950,15 @@ async def create_olive_reception_purchase(
         return result
 
     try:
-        return _safe(await run_transaction(operation))
+        result = await run_transaction(operation)
+        purchase = result.get("purchase") or {}
+        supplier = result.get("supplier") or {}
+        response.headers["X-Olive-Purchase-Kind"] = "SUPPLIER"
+        response.headers["X-Olive-Purchase-Party-Type"] = "SUPPLIER"
+        response.headers["X-Olive-Purchase-Party"] = quote(str(supplier.get("name") or ""))
+        response.headers["X-Olive-Purchase-Code"] = str(purchase.get("document_number") or purchase.get("batch_code") or "")
+        response.headers["X-Olive-Purchase-Olive-Kg"] = str(purchase.get("total_quantity_kg") or sum((line.quantity_kg for line in command.lines), Decimal("0")))
+        return _safe(result)
     except DuplicateKeyError as exc:
         prior = await db.commercial_olive_reception_idempotency.find_one(
             idempotency_query, {"_id": 0}
@@ -2624,6 +2634,7 @@ async def create_customer_oil_purchase_payment(
 @router.post("/customer-purchases/loads", status_code=201)
 async def purchase_customer_olive_load_directly(
     draft: DirectOliveLoadPurchaseCommand,
+    response: Response,
     user: dict = Depends(current_user),
 ):
     """Atomically buy a complete Oro Verde load directly into mill-owned GS stock.
@@ -2648,9 +2659,11 @@ async def purchase_customer_olive_load_directly(
             raise HTTPException(422, "initial_payment_reference_required")
 
     now = datetime.now(timezone.utc)
+    newly_created = False
     stable = lambda label: str(uuid.uuid5(uuid.NAMESPACE_URL, f"oro-verde-direct-load-purchase:{draft.idempotency_key}:{label}"))
 
     async def operation(session):
+        nonlocal newly_created
         idempotency_scope = f"{season_code}:{user['id']}"
         request_fingerprint = draft.model_dump(mode="json")
         prior = await db["commercial_direct_load_purchases"].find_one(
@@ -2783,6 +2796,7 @@ async def purchase_customer_olive_load_directly(
         result = {
             "source_load_id": source_load["id"],
             "source_load_code": source_load.get("code"),
+            "customer_name": source_load.get("client_name") or "Client",
             "gs_lot_id": receipt["olive_lot_id"],
             "gs_traceability_code": receipt.get("batch_code"),
             "ownership_transfer_id": movement["id"],
@@ -2795,6 +2809,7 @@ async def purchase_customer_olive_load_directly(
             "source_status": "CANCELLED",
             "source_reason": "Vendu a Huilerie",
         }
+        newly_created = True
         await db["commercial_direct_load_purchases"].insert_one({
             "id": stable("direct-purchase-record"),
             "idempotency_scope": idempotency_scope,
@@ -2811,6 +2826,12 @@ async def purchase_customer_olive_load_directly(
 
     try:
         result = await run_transaction(operation)
+        if newly_created:
+            response.headers["X-Olive-Purchase-Kind"] = "CUSTOMER"
+            response.headers["X-Olive-Purchase-Party-Type"] = "CUSTOMER"
+            response.headers["X-Olive-Purchase-Party"] = quote(str(result.get("customer_name") or "Client"))
+            response.headers["X-Olive-Purchase-Code"] = str(result.get("purchase_document_number") or result.get("source_load_code") or "")
+            response.headers["X-Olive-Purchase-Olive-Kg"] = str(result.get("quantity_kg") or "")
         return _safe(result)
     except Exception as exc:
         _raise_domain_error(exc)
