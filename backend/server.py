@@ -59,6 +59,14 @@ async def broadcast_load_created(code: str, olive_kg: str, exclude_device_id: st
     await _broadcast({"type": "load_created", "code": code, "olive_kg": olive_kg}, exclude_device_id=exclude_device_id)
 
 
+async def broadcast_olive_purchase_created(purchase_kind: str, party_type: str, party_name: str, code: str, olive_kg: str, exclude_device_id: str | None) -> None:
+    await _broadcast({
+        "type": "olive_purchase_created", "purchase_kind": purchase_kind,
+        "party_type": party_type, "party_name": party_name,
+        "code": code, "olive_kg": olive_kg,
+    }, exclude_device_id=exclude_device_id)
+
+
 @app.websocket("/api/realtime")
 async def realtime_updates(websocket: WebSocket):
     origin = websocket.headers.get("origin")
@@ -114,6 +122,21 @@ async def notify_other_devices_after_mutations(request, call_next):
                 await broadcast_load_created(
                     code=code,
                     olive_kg=response.headers.get("X-Load-Olive-Kg", ""),
+                    exclude_device_id=request.headers.get("x-device-id"),
+                )
+        if request.method == "POST" and request.url.path in {
+            "/api/commercial/v1/olive-receptions",
+            "/api/commercial/v1/customer-purchases/loads",
+        }:
+            code = response.headers.get("X-Olive-Purchase-Code")
+            if code:
+                from urllib.parse import unquote
+                await broadcast_olive_purchase_created(
+                    purchase_kind=response.headers.get("X-Olive-Purchase-Kind", ""),
+                    party_type=response.headers.get("X-Olive-Purchase-Party-Type", ""),
+                    party_name=unquote(response.headers.get("X-Olive-Purchase-Party", "")),
+                    code=code,
+                    olive_kg=response.headers.get("X-Olive-Purchase-Olive-Kg", ""),
                     exclude_device_id=request.headers.get("x-device-id"),
                 )
         resource = request.url.path.removeprefix("/api/").split("/", 1)[0]
