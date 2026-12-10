@@ -3,6 +3,28 @@
 export const API_ORIGIN = (import.meta.env.VITE_API_ORIGIN || "https://oroverde-pro5-api-79jk.onrender.com").replace(/\/+$/, "");
 const BASE = `${API_ORIGIN}/api`;
 
+let cachedDeviceId: string | undefined;
+export function getDeviceId(): string {
+  if (cachedDeviceId) return cachedDeviceId;
+  const storageKey = "oroverde-device-id";
+  try {
+    const saved = localStorage.getItem(storageKey);
+    if (saved) {
+      cachedDeviceId = saved;
+      return saved;
+    }
+    const created = typeof crypto !== "undefined" && "randomUUID" in crypto
+      ? crypto.randomUUID()
+      : `device-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    localStorage.setItem(storageKey, created);
+    cachedDeviceId = created;
+    return created;
+  } catch {
+    cachedDeviceId = `device-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    return cachedDeviceId;
+  }
+}
+
 // Fields are declared, not constructor parameter properties: tsconfig sets
 // erasableSyntaxOnly, which rejects `constructor(readonly status: number)`.
 export class ApiError extends Error {
@@ -49,7 +71,10 @@ async function request<T>(method: string, path: string, body?: JsonBody, externa
     const res = await fetch(`${BASE}${path}`, {
       method,
       credentials: "include",
-      headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+      headers: {
+        "X-Device-ID": getDeviceId(),
+        ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+      },
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: controller.signal,
     });
@@ -89,6 +114,7 @@ export const apiUpload = async <T>(path: string, form: FormData): Promise<T> => 
   const res = await fetch(`${BASE}${path}`, {
     method: "POST",
     credentials: "include",
+    headers: { "X-Device-ID": getDeviceId() },
     body: form,
   });
   if (!res.ok) {
