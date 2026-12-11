@@ -39,7 +39,7 @@ export default function App() {
           <Route path="/lab" element={<Lab />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/manager" element={<ManagerDashboard />} />
-          <Route path="/analytics" element={<Navigate to="/settings?tab=analytics" replace />} />
+          <Route path="/analytics" element={<Navigate to="/manager" replace />} />
           <Route path="/workforce" element={<Workforce />} />
           <Route path="/clients" element={<Clients />} />
           <Route path="/reports" element={<Reports />} />
