@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { CalendarRange, Download, FileArchive, FileText, Plus } from "lucide-react";
@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { API_ORIGIN, apiGet, apiPost, apiPut } from "@/lib/api";
-import type { SeasonInfo, SeasonSet } from "@/lib/types";
+import type { AppSettings, SeasonInfo, SeasonSet } from "@/lib/types";
 import { useI18n } from "@/lib/i18n";
 import MillInfoSettings from "@/components/MillInfoSettings";
 import LoginImageSettings from "@/components/LoginImageSettings";
@@ -19,6 +19,27 @@ export default function CampaignSettings() {
   const { t, errMsg } = useI18n();
   const qc = useQueryClient();
   const sq = useQuery({ queryKey: ["seasons"], queryFn: () => apiGet<SeasonInfo>("/seasons") });
+  const settingsQuery = useQuery({ queryKey: ["settings"], queryFn: () => apiGet<AppSettings>("/settings") });
+  const [tvaEnabled, setTvaEnabled] = useState(false);
+  const [tvaRate, setTvaRate] = useState("0");
+  useEffect(() => {
+    if (settingsQuery.data) {
+      setTvaEnabled(settingsQuery.data.tva_enabled === true);
+      setTvaRate(String(settingsQuery.data.tva_rate ?? 0));
+    }
+  }, [settingsQuery.data]);
+  const saveTva = useMutation({
+    mutationFn: () => {
+      const rate = Number(tvaRate.replace(",", "."));
+      if (!Number.isFinite(rate) || rate < 0 || rate > 100 || (tvaEnabled && rate <= 0)) {
+        throw new Error("Saisissez un taux TVA valide entre 0 et 100 % (strictement supérieur à 0 si activé).");
+      }
+      if (!settingsQuery.data) throw new Error("Paramètres indisponibles.");
+      return apiPut<AppSettings>("/settings", { ...settingsQuery.data, tva_enabled: tvaEnabled, tva_rate: rate });
+    },
+    onSuccess: () => { toast.success("Paramètres TVA enregistrés."); qc.invalidateQueries({ queryKey: ["settings"] }); },
+    onError: (e) => toast.error(errMsg(e)),
+  });
   const s = sq.isError ? undefined : sq.data;
   const setSeason = useMutation({
     mutationFn: (b: SeasonSet) => apiPut<SeasonInfo>("/seasons/active", b),
@@ -140,6 +161,24 @@ export default function CampaignSettings() {
       </div>
 
       <MillInfoSettings />
+
+      <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6 shadow-sm lg:col-span-2" data-testid="tva-settings">
+        <div className="mb-4 flex items-center gap-3 text-emerald-950">
+          <div className="grid size-10 place-items-center rounded-xl bg-emerald-600 text-white"><FileText className="size-5" /></div>
+          <div><h3 className="font-heading text-lg font-bold">TVA — Factures Oro Verde et GS</h3><p className="text-sm text-emerald-900/75">Le taux et son activation s’appliquent uniquement aux nouvelles factures.</p></div>
+        </div>
+        {settingsQuery.isError ? <p className="text-sm text-rose-700">Impossible de charger les paramètres TVA.</p> : <>
+          <label className="mb-4 flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-emerald-200 bg-white p-4">
+            <span><strong className="block">Activer la TVA</strong><span className="text-xs text-stone-500">Désactivée par défaut ; aucun taux n’est appliqué tant que cette option reste inactive.</span></span>
+            <input type="checkbox" checked={tvaEnabled} disabled={settingsQuery.isPending || saveTva.isPending} onChange={e => setTvaEnabled(e.target.checked)} className="size-5 accent-emerald-700" data-testid="tva-enabled-toggle" />
+          </label>
+          <div className="grid gap-3 sm:grid-cols-[minmax(0,260px)_1fr] sm:items-end">
+            <div className="space-y-2"><Label htmlFor="tva-rate">Taux TVA (%)</Label><Input id="tva-rate" data-testid="tva-rate-input" type="number" min="0" max="100" step="0.01" value={tvaRate} disabled={settingsQuery.isPending || saveTva.isPending} onChange={e => setTvaRate(e.target.value)} className="h-11 bg-white" /></div>
+            <p className="text-xs text-emerald-950/75">Calcul : HT = quantité × prix unitaire · TVA = HT × taux · TTC = HT + TVA. Les factures déjà émises conservent leur calcul enregistré.</p>
+          </div>
+          <div className="mt-4 flex justify-end"><Button onClick={() => saveTva.mutate()} disabled={settingsQuery.isPending || !settingsQuery.data || saveTva.isPending || !Number.isFinite(Number(tvaRate.replace(",", "."))) || Number(tvaRate.replace(",", ".")) < 0 || Number(tvaRate.replace(",", ".")) > 100 || (tvaEnabled && Number(tvaRate.replace(",", ".")) <= 0)} className="bg-emerald-700 text-white hover:bg-emerald-800">{saveTva.isPending ? "Enregistrement…" : "Enregistrer la TVA"}</Button></div>
+        </>}
+      </div>
 
       <div className="rounded-2xl border border-sky-200 bg-sky-50 p-6 shadow-sm lg:col-span-2" data-testid="db-export-settings">
         <div className="flex flex-wrap items-center justify-between gap-4">
