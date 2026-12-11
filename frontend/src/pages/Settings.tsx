@@ -2,9 +2,8 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { KeyRound, ShieldAlert, UserPlus, Users, Coins, MessageSquareText, Pencil, Trash2, CalendarRange, LogIn, ClipboardList, Warehouse, Fuel, Eye, Scale, LayoutDashboard } from "lucide-react";
+import { KeyRound, ShieldAlert, UserPlus, Users, Coins, MessageSquareText, Pencil, Trash2, CalendarRange, ClipboardList, Warehouse, Fuel, Eye, Scale, LayoutDashboard } from "lucide-react";
 import SmsSettings from "@/components/SmsSettings";
-import LoginImageSettings from "@/components/LoginImageSettings";
 import TwilioSettings from "@/components/TwilioSettings";
 import TunisieSmsSettings from "@/components/TunisieSmsSettings";
 import CampaignSettings from "@/components/CampaignSettings";
@@ -818,9 +817,6 @@ export default function SettingsPage() {
             <span className="grid size-4 place-items-center"><ShieldAlert className="size-3 stroke-[2.2]" /></span><span className="break-words text-[9px] font-semibold">Droits des employés</span></TabsTrigger>
           <TabsTrigger value="full-reset" data-testid="settings-tab-full-reset" aria-label="full-reset" title="full-reset" className="flex min-h-10 min-w-0 flex-col items-center justify-center gap-0 rounded-lg border px-0.5 py-0.5 text-center text-[9px] font-semibold leading-tight shadow-sm transition-all border-red-200 bg-red-50 text-red-800 hover:bg-red-100 data-[state=active]:border-red-600 data-[state=active]:bg-red-600 data-[state=active]:text-white">
             <span className="grid size-4 place-items-center"><Trash2 className="size-3 stroke-[2.2]" /></span><span className="break-words text-[9px] font-semibold">Réinitialisation</span></TabsTrigger>
-          <TabsTrigger value="login-image" data-testid="settings-tab-login-image" aria-label="login-image" title="login-image" className="flex min-h-10 min-w-0 flex-col items-center justify-center gap-0 rounded-lg border px-0.5 py-0.5 text-center text-[9px] font-semibold leading-tight shadow-sm transition-all border-teal-200 bg-teal-50 text-teal-800 hover:bg-teal-100 data-[state=active]:border-teal-600 data-[state=active]:bg-teal-600 data-[state=active]:text-white">
-            <span className="grid size-4 place-items-center"><LogIn className="size-3 stroke-[2.2]" /></span><span className="break-words text-[9px] font-semibold">Image de connexion</span></TabsTrigger>
-
         </TabsList>
           </div>
         } />
@@ -837,7 +833,6 @@ export default function SettingsPage() {
         <TabsContent value="campaign"><CampaignSettings /></TabsContent>
         <TabsContent value="employee-permissions"><EmployeePermissionsPanel /></TabsContent>
         <TabsContent value="audit"><Audit /></TabsContent>
-        <TabsContent value="login-image"><LoginImageSettings /></TabsContent>
         <TabsContent value="full-reset"><div className="space-y-6"><FullResetPanel /><CounterResetPanel /></div></TabsContent>
       </Tabs>
     </div>
