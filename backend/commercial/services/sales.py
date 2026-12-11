@@ -258,6 +258,16 @@ async def approve_wholesale_sale(
     if update.matched_count != 1:
         raise ValueError("Wholesale sale changed concurrently")
 
+    app_settings = await db["settings"].find_one({"key": "app"}, {"_id": 0, "tva_enabled": 1, "tva_rate": 1}, session=session) or {}
+    tva_enabled = app_settings.get("tva_enabled") is True
+    configured_rate = Decimal(str(app_settings.get("tva_rate", 0)))
+    if configured_rate < 0 or configured_rate > 100:
+        raise ValueError("Invalid TVA rate")
+    subtotal_ht = _money(sale["quantity_kg"].to_decimal() * sale["unit_price_dt"].to_decimal())
+    tva_rate = configured_rate if tva_enabled else Decimal("0.000")
+    tva_amount = _money(subtotal_ht * tva_rate / Decimal("100"))
+    total_ttc = _money(subtotal_ht + tva_amount)
+
     invoice = {
         "id": invoice_id, "season_code": season_code, "document_type": "FAC",
         "document_number": invoice_number, "sale_id": sale_id,
@@ -265,12 +275,15 @@ async def approve_wholesale_sale(
         "batch_code": None, "dispatch_allocations": allocations,
         "quality_status_at_sale": first_quality,
         "sale_date": sale["sale_date"], "quantity_kg": sale["quantity_kg"],
-        "unit_price_dt": sale["unit_price_dt"], "total_amount_dt": sale["total_amount_dt"],
+        "unit_price_dt": sale["unit_price_dt"],
+        "subtotal_ht_dt": Decimal128(subtotal_ht), "tva_enabled": tva_enabled,
+        "tva_rate": float(tva_rate), "tva_amount_dt": Decimal128(tva_amount),
+        "total_amount_dt": Decimal128(total_ttc),
         "paid_amount_dt": Decimal128("0.000"),
         "applied_credit_amount_dt": Decimal128("0.000"),
         "credited_amount_dt": Decimal128("0.000"),
-        "net_amount_dt": sale["total_amount_dt"],
-        "outstanding_amount_dt": sale["total_amount_dt"],
+        "net_amount_dt": Decimal128(total_ttc),
+        "outstanding_amount_dt": Decimal128(total_ttc),
         "payment_status": "UNPAID", "version": 1,
         "tax_treatment_status": "NOT_CONFIGURED",
         "created_by": actor_user_id, "created_at": now,
