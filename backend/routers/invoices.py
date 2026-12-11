@@ -344,7 +344,9 @@ async def update_invoice(invoice_id: str, body: dict, user: dict = Depends(requi
             "total": money_db(total),
             "balance": allowed["balance"],
         }
-        if all(_money(before[key]) == _money(after[key]) for key in before) and payment_amount == 0:
+        numeric_history_fields = ("price_per_kg", "subtotal_ht", "tva_rate", "tva_amount", "paid_amount", "total", "balance")
+        if (all(_money(before[key]) == _money(after[key]) for key in numeric_history_fields)
+                and before["tva_enabled"] == after["tva_enabled"] and payment_amount == 0):
             return _public(doc)
 
         update_fields = {**allowed, "updated_at": now}
