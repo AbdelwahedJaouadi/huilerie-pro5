@@ -257,6 +257,7 @@ export default function FacturesCommun({ initialGsInvoiceId = "" }: { initialGsI
           <div className="flex items-center gap-2">
             <span className="rounded-full bg-violet-100 px-3 py-1 text-sm font-semibold text-violet-800">{ar ? "بيع" : "Vente"}</span>
             <Button className="bg-emerald-600 text-white hover:bg-emerald-700" onClick={() => window.print()}><Printer className="mr-2 size-4"/>{ar ? "طباعة / حفظ PDF" : "Imprimer / PDF"}</Button>
+            <Button variant="outline" className="border-stone-300 text-stone-700 hover:bg-stone-100" onClick={() => { setSelectedInvoiceId(""); setEditingInvoiceId(""); }}>{ar ? "إغلاق" : "Fermer"}</Button>
           </div>
         </div>
         <article dir={ar ? "rtl" : "ltr"} className="mx-auto max-w-3xl text-stone-900">
