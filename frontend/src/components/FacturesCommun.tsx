@@ -205,10 +205,8 @@ export default function FacturesCommun({ initialGsInvoiceId = "" }: { initialGsI
       return;
     }
     if (row.source === "GS" && action === "print") {
-      // Printing must not open the separate "Facture sélectionnée" detail panel.
-      setSelectedInvoiceId("");
-      setEditingInvoiceId("");
-      setPrintRequestedInvoiceId(row.rawId);
+      // Use the commercial invoice page's established print flow.
+      navigate("/commercial?tab=factures&invoice_id=" + encodeURIComponent(row.rawId) + "&invoice_action=print");
       return;
     }
     if (row.source === "Oro Verde") navigate("/factures?invoice_id=" + encodeURIComponent(row.rawId) + "&invoice_action=" + action);
