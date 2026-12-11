@@ -205,7 +205,9 @@ export default function FacturesCommun({ initialGsInvoiceId = "" }: { initialGsI
       return;
     }
     if (row.source === "GS" && action === "print") {
-      setSelectedInvoiceId(row.rawId);
+      // Printing must not open the separate "Facture sélectionnée" detail panel.
+      setSelectedInvoiceId("");
+      setEditingInvoiceId("");
       setPrintRequestedInvoiceId(row.rawId);
       return;
     }
