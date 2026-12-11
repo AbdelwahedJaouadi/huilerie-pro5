@@ -220,7 +220,9 @@ async def _create_invoice_in_session(body: dict, user: dict, session):
         "mill_phone": settings.get("mill_phone", ""), "mill_logo": settings.get("mill_logo", ""),
         "created_by": user.get("username", ""),
         "history": [{"at": now, "by": user.get("username", ""), "action": "created",
-                     "before": None, "after": {"price_per_kg": money_db(price), "paid_amount": money_db(paid),
+                     "before": None, "after": {"price_per_kg": money_db(price), "subtotal_ht": money_db(subtotal_ht),
+                                                  "tva_enabled": tva_enabled, "tva_rate": float(tva_rate),
+                                                  "tva_amount": money_db(tva_amount), "paid_amount": money_db(paid),
                                                   "total": money_db(total), "balance": money_db(total - paid)}}],
     }
 
@@ -326,12 +328,18 @@ async def update_invoice(invoice_id: str, body: dict, user: dict = Depends(requi
         now = datetime.now(timezone.utc)
         before = {
             "price_per_kg": doc.get("price_per_kg", 0),
+            "subtotal_ht": doc.get("subtotal_ht", doc.get("total", 0)),
+            "tva_enabled": doc.get("tva_enabled", False),
+            "tva_rate": doc.get("tva_rate", 0),
+            "tva_amount": doc.get("tva_amount", 0),
             "paid_amount": doc.get("paid_amount", 0),
             "total": doc.get("total", 0),
             "balance": doc.get("balance", 0),
         }
         after = {
             "price_per_kg": allowed["price_per_kg"] if "price_per_kg" in allowed else doc["price_per_kg"],
+            "subtotal_ht": money_db(subtotal_ht), "tva_enabled": tva_enabled,
+            "tva_rate": float(tva_rate), "tva_amount": money_db(tva_amount),
             "paid_amount": allowed["paid_amount"],
             "total": money_db(total),
             "balance": allowed["balance"],
