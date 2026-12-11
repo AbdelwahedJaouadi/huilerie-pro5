@@ -163,7 +163,14 @@ async def _create_invoice_in_session(body: dict, user: dict, session):
     if paid < 0:
         raise HTTPException(422, "paid_amount_invalid")
     oil_kg = float(load["oil_kg"])
-    total = _money(to_decimal(oil_kg) * price)
+    subtotal_ht = _money(to_decimal(oil_kg) * price)
+    tva_enabled = settings.get("tva_enabled") is True
+    configured_rate = _number(settings.get("tva_rate", 0), "tva_rate_invalid")
+    if configured_rate < 0 or configured_rate > 100:
+        raise HTTPException(422, "tva_rate_invalid")
+    tva_rate = configured_rate if tva_enabled else Decimal("0.000")
+    tva_amount = _money(subtotal_ht * tva_rate / Decimal("100"))
+    total = _money(subtotal_ht + tva_amount)
     if paid > total:
         raise HTTPException(422, "paid_amount_exceeds_total")
     now = datetime.now(timezone.utc)
@@ -203,6 +210,8 @@ async def _create_invoice_in_session(body: dict, user: dict, session):
         "client_name": load["client_name"], "phone": load.get("phone", ""),
         "variety": load.get("variety"),
         "olive_kg": float(load["olive_kg"]), "oil_kg": oil_kg, "price_per_kg": money_db(price),
+        "subtotal_ht": money_db(subtotal_ht), "tva_enabled": tva_enabled,
+        "tva_rate": float(tva_rate), "tva_amount": money_db(tva_amount),
         "total": money_db(total), "paid_amount": money_db(paid), "balance": money_db(total - paid),
         "payments": ([initial_payment] if initial_payment else []),
         "day": load.get("day", now.strftime("%Y-%m-%d")),
@@ -295,11 +304,20 @@ async def update_invoice(invoice_id: str, body: dict, user: dict = Depends(requi
             oil_kg = float(load["oil_kg"])
             allowed["oil_kg"] = oil_kg
 
-        total = _money(to_decimal(oil_kg) * price)
+        subtotal_ht = _money(to_decimal(oil_kg) * price)
+        # Keep the tax snapshot captured when this invoice was issued. Legacy invoices remain tax-free.
+        tva_enabled = doc.get("tva_enabled") is True
+        tva_rate = _number(doc.get("tva_rate", 0), "tva_rate_invalid") if tva_enabled else Decimal("0.000")
+        tva_amount = _money(subtotal_ht * tva_rate / Decimal("100"))
+        total = _money(subtotal_ht + tva_amount)
         paid = _money(old_paid + payment_amount) if "payment_amount" in body else old_paid
         if paid > total:
             raise HTTPException(422, "paid_amount_exceeds_total")
         allowed.update({
+            "subtotal_ht": money_db(subtotal_ht),
+            "tva_enabled": tva_enabled,
+            "tva_rate": float(tva_rate),
+            "tva_amount": money_db(tva_amount),
             "paid_amount": money_db(paid),
             "total": money_db(total),
             "balance": money_db(total - paid),
