@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
@@ -32,7 +31,6 @@ export default function FacturesCommun({ initialGsInvoiceId = "" }: { initialGsI
   const [search, setSearch] = useState("");
   const [selectedInvoiceId, setSelectedInvoiceId] = useState(initialGsInvoiceId);
   const [editingInvoiceId, setEditingInvoiceId] = useState("");
-  const [printRequestedInvoiceId, setPrintRequestedInvoiceId] = useState("");
   const [paymentAmount, setPaymentAmount] = useState("");
   const [paymentDate, setPaymentDate] = useState(new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Tunis" }));
   const [paymentMethod, setPaymentMethod] = useState<"CASH" | "BANK_TRANSFER" | "CHEQUE">("CASH");
@@ -131,7 +129,6 @@ export default function FacturesCommun({ initialGsInvoiceId = "" }: { initialGsI
     error: "Certaines factures n’ont pas pu être chargées. Vérifiez la connexion et actualisez.",
   };
   const gsInvoiceForEdit = (gsInvoices.data ?? []).find((x: AnyRow) => String(x.id) === editingInvoiceId);
-  const gsInvoiceForPrint = (gsInvoices.data ?? []).find((x: AnyRow) => String(x.id) === printRequestedInvoiceId);
   const treasuryAccounts = treasuryAccountsQuery.data?.accounts ?? [];
   const activeTreasuryAccounts = treasuryAccounts.filter(account => account.active);
   const matchingTreasuryAccounts = activeTreasuryAccounts.filter(account => account.account_type === (paymentMethod === "CASH" ? "CASH" : "BANK"));
@@ -191,10 +188,9 @@ export default function FacturesCommun({ initialGsInvoiceId = "" }: { initialGsI
       return;
     }
     if (row.source === "GS" && action === "print") {
-      // Show the invoice preview in this page, just like an Oro Verde invoice.
-      setSelectedInvoiceId("");
+      // Open the invoice detail in the current Factures page; do not navigate to Vente.
       setEditingInvoiceId("");
-      setPrintRequestedInvoiceId(row.rawId);
+      setSelectedInvoiceId(row.rawId);
       return;
     }
     if (row.source === "Oro Verde") navigate("/factures?invoice_id=" + encodeURIComponent(row.rawId) + "&invoice_action=" + action);
@@ -227,19 +223,6 @@ export default function FacturesCommun({ initialGsInvoiceId = "" }: { initialGsI
       </tr>)}</tbody></table>
       {!filtered.length && <p className="p-8 text-center text-stone-500">{labels.none}</p>}
     </div>}
-    {gsInvoiceForPrint && createPortal(<div className="gs-invoice-preview fixed inset-0 z-[110] overflow-y-auto bg-white p-3 sm:p-6">
-      <div className="gs-invoice-preview-controls mx-auto mb-4 flex max-w-3xl justify-end gap-2">
-        <Button variant="outline" onClick={() => setPrintRequestedInvoiceId("")}>{ar ? "إغلاق" : "Fermer"}</Button>
-        <Button className="bg-emerald-600 text-white hover:bg-emerald-700" onClick={() => window.print()}><Printer className="mr-2 size-4"/>{ar ? "طباعة / حفظ PDF" : "Imprimer / Enregistrer en PDF"}</Button>
-      </div>
-      <article dir={ar ? "rtl" : "ltr"} className="gs-invoice-print mx-auto max-w-3xl border border-stone-200 bg-white p-8 text-stone-900">
-      <header className="flex items-start justify-between gap-5 border-b border-stone-300 pb-5"><div><h1 className="text-2xl font-bold">{gsInvoiceForPrint.mill_name || "Huilerie Oro Verde"}</h1><p>{gsInvoiceForPrint.mill_address || ""}</p><p>{gsInvoiceForPrint.mill_phone || ""}</p></div><div className="text-right"><p>{ar ? "التاريخ" : "Date"}</p><strong>{fmtDate(gsInvoiceForPrint.sale_date ?? gsInvoiceForPrint.created_at)}</strong></div></header>
-      <section className="my-5 flex items-start justify-between gap-6"><div><h2 className="text-3xl font-bold">{ar ? "فاتورة" : "FACTURE"}</h2><strong>{gsInvoiceForPrint.document_number}</strong></div><div className="rounded-lg bg-stone-50 p-4"><p>{ar ? "الحريف" : "Facturé à"}</p><h3 className="text-lg font-bold">{(buyersQuery.data ?? []).find((b: AnyRow) => b.id === gsInvoiceForPrint.buyer_id)?.name ?? gsInvoiceForPrint.buyer_name ?? "—"}</h3><p>{(buyersQuery.data ?? []).find((b: AnyRow) => b.id === gsInvoiceForPrint.buyer_id)?.phone ?? ""}</p><p>{(buyersQuery.data ?? []).find((b: AnyRow) => b.id === gsInvoiceForPrint.buyer_id)?.address ?? ""}</p></div></section>
-      <table className="w-full border-collapse text-sm"><thead><tr className="border-y bg-blue-100"><th className="p-3 text-left">{ar ? "المنتج" : "Désignation"}</th><th className="p-3 text-right">{ar ? "الكمية" : "Quantité"}</th><th className="p-3 text-right">{ar ? "السعر للوحدة / لتر" : "Prix unitaire / L"}</th><th className="p-3 text-right">Total HT</th></tr></thead><tbody><tr><td className="p-3">{ar ? "زيت زيتون" : "Huile d’olive"}</td><td className="p-3 text-right">{fmtNum(Number(gsInvoiceForPrint.quantity_kg ?? 0))} L</td><td className="p-3 text-right">{money(Number(gsInvoiceForPrint.unit_price_dt ?? 0))}</td><td className="p-3 text-right">{money(Number(gsInvoiceForPrint.subtotal_ht_dt ?? gsInvoiceForPrint.total_amount_dt ?? 0))}</td></tr></tbody></table>
-      <div className="mt-8 space-y-3 rounded-xl border border-rose-200 bg-rose-50 p-4"><div className="flex justify-between"><strong>Total HT</strong><strong>{money(Number(gsInvoiceForPrint.subtotal_ht_dt ?? gsInvoiceForPrint.total_amount_dt ?? 0))}</strong></div>{gsInvoiceForPrint.tva_enabled === true && <div className="flex justify-between"><strong>TVA ({Number(gsInvoiceForPrint.tva_rate ?? 0)} %)</strong><strong>{money(Number(gsInvoiceForPrint.tva_amount_dt ?? 0))}</strong></div>}<div className="flex justify-between border-t pt-3"><strong>{ar ? "المجموع TTC" : "Total TTC"}</strong><strong>{money(Number(gsInvoiceForPrint.total_amount_dt ?? 0))}</strong></div><div className="flex justify-between"><strong>{ar ? "المدفوع" : "Payé"}</strong><strong>{money(Number(gsInvoiceForPrint.paid_amount_dt ?? 0))}</strong></div><div className="flex justify-between border-t pt-3 text-lg"><strong>{ar ? "الرصيد المتبقي" : "Reste dû"}</strong><strong>{money(Number(gsInvoiceForPrint.outstanding_amount_dt ?? 0))}</strong></div></div>
-      <footer className="mt-16 border-t pt-4 text-center text-xs text-stone-500">{ar ? "شكراً على ثقتكم." : "Merci pour votre confiance."}</footer>
-      </article>
-    </div>, document.body)}
     {editingInvoiceId && gsInvoiceForEdit && <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) setEditingInvoiceId(""); }}><section role="dialog" aria-modal="true" aria-labelledby="gs-invoice-edit-title" className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-emerald-200 bg-white p-4 shadow-2xl">
       <div className="mb-3 flex items-center justify-between gap-3">
         <h3 id="gs-invoice-edit-title" className="font-bold">{ar ? "تعديل الفاتورة / تسجيل دفعة" : "Modifier la facture / enregistrer un paiement"} · {gsInvoiceForEdit.document_number}</h3>
@@ -260,12 +243,12 @@ export default function FacturesCommun({ initialGsInvoiceId = "" }: { initialGsI
       </div>
       <div className="mt-4 flex justify-end gap-2"><Button variant="outline" onClick={()=>setEditingInvoiceId("")}>{ar ? "إلغاء" : "Annuler"}</Button><Button disabled={addPayment.isPending || !paymentAmount.trim() || !paymentDate || gsInvoiceForEdit.version == null || treasuryAccountsQuery.isPending || treasuryAccountsQuery.isError || (treasuryAccounts.length>0 && !paymentTreasuryAccountId)} onClick={()=>addPayment.mutate()}><Save className="mr-2 size-4"/>{addPayment.isPending ? (ar ? "جار الحفظ…" : "Enregistrement…") : (ar ? "حفظ الدفعة" : "Enregistrer le paiement")}</Button></div>
     </section></div>}
-    <style>{".gs-invoice-preview { display: block; } @page { size: A4 portrait; margin: 5mm !important; } @media print { body:has(.gs-invoice-preview) > *:not(.gs-invoice-preview) { display: none !important; } .gs-invoice-preview { position: static !important; overflow: visible !important; padding: 0 !important; background: white !important; } .gs-invoice-preview-controls { display: none !important; } .gs-invoice-print, .gs-invoice-print * { visibility: visible !important; } .gs-invoice-print { display: block !important; position: static !important; width: 100% !important; max-width: none !important; margin: 0 !important; padding: 0 !important; border: 0 !important; background: white !important; color: #111 !important; } }</style>
+
     {selectedInvoiceId && rows.find(row => row.source === "GS" && row.rawId === selectedInvoiceId) && (() => {
       const invoice = rows.find(row => row.source === "GS" && row.rawId === selectedInvoiceId)!;
       return <section className="rounded-2xl border border-emerald-200 bg-white p-4 shadow-sm">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h3 className="font-bold text-emerald-900">{ar ? "الفاتورة المحددة" : "Facture sélectionnée"} · {invoice.number}</h3>
+          <h3 className="font-bold text-emerald-900">{ar ? "تفاصيل الفاتورة" : "Détail de la facture"} · {invoice.number}</h3>
           <span className="rounded-full bg-violet-100 px-3 py-1 text-sm font-semibold text-violet-800">{ar ? "بيع" : "Vente"}</span>
         </div>
         <div className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
