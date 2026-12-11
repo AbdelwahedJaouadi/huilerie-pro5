@@ -381,17 +381,17 @@ export default function CommercialFactures({ initialInvoiceId = "", initialInvoi
               <th className="p-3 text-left">{ar ? "المنتج" : "Désignation"}</th>
               <th className="p-3 text-right">{ar ? "الكمية" : "Quantité"}</th>
               <th className="p-3 text-right">{ar ? "السعر للوحدة / لتر" : "Prix unitaire / L"}</th>
-              <th className="p-3 text-right">{ar ? "المجموع" : "Total"}</th>
+              <th className="p-3 text-right">Total HT</th>
             </tr></thead>
             <tbody><tr className="border-b">
               <td className="p-3">{ar ? "زيت زيتون" : "Huile d’olive"}</td>
               <td className="p-3 text-right">{quantityNumber(selectedInvoice.quantity_kg, ar)} L</td>
               <td className="p-3 text-right">{printNumber(selectedInvoice.unit_price_dt, ar, 3)}</td>
-              <td className="p-3 text-right">{printNumber(selectedInvoice.total_amount_dt, ar, 3)}</td>
+              <td className="p-3 text-right">{printNumber(selectedInvoice.subtotal_ht_dt ?? selectedInvoice.total_amount_dt, ar, 3)}</td>
             </tr></tbody>
           </table>
           <div dir="ltr" className="mt-8 w-full space-y-3 rounded-xl border border-rose-200 bg-rose-100 p-4 text-left text-rose-950 print-color-adjust-exact">
-            <div className="flex w-full items-center justify-between gap-4"><strong>{ar ? "المجموع" : "Total"}</strong><strong>{printNumber(selectedInvoice.total_amount_dt, ar)}</strong></div>
+            <div className="flex w-full items-center justify-between gap-4"><strong>Total HT</strong><strong>{printNumber(selectedInvoice.subtotal_ht_dt ?? selectedInvoice.total_amount_dt, ar)}</strong></div>{Number(selectedInvoice.tva_amount_dt ?? 0) > 0 && <div className="flex w-full items-center justify-between gap-4"><strong>TVA ({Number(selectedInvoice.tva_rate ?? 0)} %)</strong><strong>{printNumber(selectedInvoice.tva_amount_dt, ar)}</strong></div>}<div className="flex w-full items-center justify-between gap-4"><strong>{ar ? "المجموع TTC" : "Total TTC"}</strong><strong>{printNumber(selectedInvoice.total_amount_dt, ar)}</strong></div>
             <div className="flex w-full items-center justify-between gap-4"><strong>{ar ? "المدفوع" : "Payé"}</strong><strong>{printNumber(selectedInvoice.paid_amount_dt, ar)}</strong></div>
             {Number(selectedInvoice.credited_amount_dt ?? 0) > 0 && <div className="flex w-full items-center justify-between gap-4"><strong>{ar ? "الإشعارات الدائنة" : "Avoirs"}</strong><strong>{printNumber(selectedInvoice.credited_amount_dt, ar)}</strong></div>}
             <div className="flex w-full items-center justify-between gap-4 border-t pt-3 text-lg"><strong>{ar ? "الرصيد المتبقي" : "Reste dû"}</strong><strong>{printNumber(selectedInvoice.outstanding_amount_dt, ar)}</strong></div>
