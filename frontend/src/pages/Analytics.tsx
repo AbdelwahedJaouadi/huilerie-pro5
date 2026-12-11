@@ -157,30 +157,6 @@ export default function Analytics() {
 
   const loading = loadsQuery.isPending || statsQuery.isPending;
   const money = revenueAvailable ? `${fmtMoney(Number(revenue))} TND` : "—";
-  const productionRows = varietyRows.filter((row) => row.olives > 0);
-  const monthlyProductionRows = (() => {
-    const grouped = new Map<string, { period: string; olives: number; oil: number }>();
-    for (const load of filtered) {
-      const period = (load.day || "").slice(0, 7);
-      if (!period) continue;
-      const row = grouped.get(period) ?? { period, olives: 0, oil: 0 };
-      row.olives += Number(load.olive_kg || 0);
-      row.oil += Number(load.oil_liters ?? load.oil_kg ?? 0);
-      grouped.set(period, row);
-    }
-    return [...grouped.values()].sort((a, b) => a.period.localeCompare(b.period));
-  })();
-  const topClientRows = (() => {
-    const grouped = new Map<string, { name: string; loads: number; olives: number }>();
-    for (const load of filtered) {
-      const name = load.client_name?.trim() || (ar ? "عميل غير محدد" : "Client non renseigné");
-      const row = grouped.get(name) ?? { name, loads: 0, olives: 0 };
-      row.loads += 1;
-      row.olives += Number(load.olive_kg || 0);
-      grouped.set(name, row);
-    }
-    return [...grouped.values()].sort((a, b) => b.olives - a.olives).slice(0, 5);
-  })();
   const latestLoads = [...filtered].sort((a, b) => (b.day || "").localeCompare(a.day || "") || (b.created_at || "").localeCompare(a.created_at || "")).slice(0, 5);
   const seasonComparisonRows = seasons.slice(0, 2).map((seasonName) => {
     const rows = allLoads.filter((load) => load.season === seasonName && load.status !== "cancelled");
@@ -228,17 +204,6 @@ export default function Analytics() {
           <Metric title={ar ? "المداخيل المسجلة" : "Recettes enregistrées"} value={reportQuery.isPending ? "…" : money} hint={ar ? "حسب تقرير المداخيل" : "Selon le rapport des recettes"} icon={Wallet} tone="border-violet-200 bg-violet-50 text-violet-950" />
         </div>
         <div className="grid gap-4 xl:grid-cols-12">
-          <Panel title={ar ? "تطور المداخيل" : "Évolution des recettes"} icon={TrendingUp} className="xl:col-span-4">
-            {revenueRows.length ? <div className="h-56" dir="ltr"><ResponsiveContainer width="100%" height="100%"><LineChart data={revenueRows}><CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" /><XAxis dataKey="period" fontSize={10} /><YAxis fontSize={10} /><Tooltip formatter={(value) => [`${fmtMoney(Number(value))} TND`, ar ? "المداخيل" : "Recettes"]} /><Line type="monotone" dataKey="revenue" stroke="#2563EB" strokeWidth={3} dot={{ r: 3 }} /></LineChart></ResponsiveContainer></div> : <p className="py-16 text-center text-sm text-slate-500">{reportQuery.isError ? (ar ? "تقرير المداخيل غير متاح." : "Rapport des recettes indisponible.") : (ar ? "لا توجد بيانات للفترة المحددة." : "Aucune donnée pour cette période.")}</p>}
-          </Panel>
-          <Panel title={ar ? "الإنتاج الشهري للزيتون" : "Apports d’olives par mois"} icon={Factory} className="xl:col-span-5">
-            {monthlyProductionRows.length ? <div className="h-56" dir="ltr"><ResponsiveContainer width="100%" height="100%"><BarChart data={monthlyProductionRows}><CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" /><XAxis dataKey="period" fontSize={10} /><YAxis fontSize={10} /><Tooltip formatter={(value) => [`${fmtNum(Number(value))} kg`, ar ? "الزيتون" : "Olives"]} /><Bar dataKey="olives" name={ar ? "الزيتون (kg)" : "Olives (kg)"} fill="#16834A" radius={[5,5,0,0]} /></BarChart></ResponsiveContainer></div> : <p className="py-16 text-center text-sm text-slate-500">{ar ? "لا توجد حمولات في الفترة." : "Aucun chargement sur la période."}</p>}
-          </Panel>
-          <Panel title={ar ? "توزيع الأصناف" : "Répartition par variété"} icon={Sprout} className="xl:col-span-3">
-            {productionRows.length ? <div className="h-56" dir="ltr"><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={productionRows} dataKey="olives" nameKey="name" innerRadius={48} outerRadius={78} paddingAngle={2}>{productionRows.map((row, index) => <Cell key={row.name} fill={COLORS[index % COLORS.length]} />)}</Pie><Tooltip formatter={(value) => [`${fmtNum(Number(value))} kg`, ar ? "الزيتون" : "Olives"]} /><Legend wrapperStyle={{fontSize: "11px"}} /></PieChart></ResponsiveContainer></div> : <p className="py-16 text-center text-sm text-slate-500">{ar ? "لا توجد كميات أصناف." : "Aucune quantité par variété."}</p>}
-          </Panel>
-        </div>
-        <div className="grid gap-4 xl:grid-cols-12">
           <Panel title={ar ? "المؤشرات الرئيسية" : "Indicateurs clés"} icon={Activity} className="xl:col-span-4">
             <div className="divide-y divide-slate-100 text-sm">
               <div className="flex items-center justify-between gap-3 py-2"><span className="text-slate-600">{ar ? "عدد الحمولات" : "Nombre de chargements"}</span><strong>{fmtNum(filtered.length)}</strong></div>
@@ -249,17 +214,7 @@ export default function Analytics() {
             </div>
             <p className="mt-3 text-[11px] text-slate-500">{ar ? "صافي الحركة هو المقبوضات ناقص المدفوعات المسجلة، وليس رصيداً بنكياً." : "Flux net = entrées moins sorties enregistrées ; ce n’est pas un solde bancaire."}</p>
           </Panel>
-          <Panel title={ar ? "أهم 5 حرفاء حسب كمية الزيتون" : "Top 5 clients par volume d’olives"} icon={Users} className="xl:col-span-4">
-            {topClientRows.length ? <div className="overflow-x-auto"><table className="w-full text-sm"><thead className="text-slate-500"><tr><th className="pb-2 text-start">{ar ? "الحريف" : "Client"}</th><th className="pb-2 text-end">{ar ? "الكمية (kg)" : "Olives (kg)"}</th><th className="pb-2 text-end">{ar ? "الحمولات" : "Lots"}</th></tr></thead><tbody>{topClientRows.map((row) => <tr key={row.name} className="border-t border-slate-100"><td className="py-2 font-medium">{row.name}</td><td className="py-2 text-end tabular-nums">{fmtNum(row.olives)}</td><td className="py-2 text-end">{fmtNum(row.loads)}</td></tr>)}</tbody></table></div> : <p className="py-10 text-center text-sm text-slate-500">{ar ? "لا توجد بيانات حرفاء." : "Aucune donnée client."}</p>}
-          </Panel>
-          <Panel title={ar ? "التحليلات والتوصيات" : "Analyses & recommandations"} icon={AlertTriangle} className="xl:col-span-4">
-            <div className="space-y-3 text-sm">
-              {lowYieldRows.slice(0, 2).map((row) => <div key={row.name} className="flex gap-2"><AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600" /><span>{ar ? `مردودية صنف ${row.name} أقل من المتوسط؛ راجع التحليل وظروف العصر.` : `Le rendement de ${row.name} est inférieur à la moyenne ; vérifier l’analyse et les conditions de trituration.`}</span></div>)}
-              {missingVarietyKg > 0 && <div className="flex gap-2"><AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600" /><span>{ar ? `هناك ${fmtNum(missingVarietyKg)} kg دون تحديد الصنف.` : `${fmtNum(missingVarietyKg)} kg sans variété renseignée.`}</span></div>}
-              {overdueLoads.length > 0 && <div className="flex gap-2"><AlertTriangle className="mt-0.5 size-4 shrink-0 text-rose-600" /><span>{ar ? `عدد الحمولات المتأخرة: ${fmtNum(overdueLoads.length)}.` : `Chargements en retard : ${fmtNum(overdueLoads.length)}.`}</span></div>}
-              {(!lowYieldRows.length && !missingVarietyKg && !overdueLoads.length) && <div className="flex gap-2"><CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600" /><span>{ar ? "لا توجد تنبيهات وفق البيانات المتاحة." : "Aucune alerte détectée selon les données disponibles."}</span></div>}
-            </div>
-          </Panel>
+
         </div>
         <div className="grid gap-4 xl:grid-cols-12">
           <Panel title={ar ? "آخر العمليات" : "Dernières opérations"} icon={CalendarDays} className="xl:col-span-7">
