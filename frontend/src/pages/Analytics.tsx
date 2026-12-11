@@ -328,14 +328,14 @@ export default function Analytics() {
         </Panel>
       </TabsContent>
 
-      <TabsContent value="reports" className="mt-4 space-y-4">
+      <TabsContent value="reports" className="mt-4 space-y-4 print-area">
         <Panel title={ar ? "ملخص التقرير" : "Synthèse du rapport"} icon={CalendarDays}>
           <div className="grid gap-3 sm:grid-cols-3"><div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">{ar ? "الفترة" : "Période"}</p><p className="mt-1 font-semibold">{dateText(start)} – {dateText(end)}</p></div><div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">{ar ? "الحمولات" : "Chargements"}</p><p className="mt-1 font-semibold">{fmtNum(filtered.length)}</p></div><div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">{ar ? "المداخيل" : "Recettes"}</p><p className="mt-1 font-semibold">{money}</p></div></div>
           <div className="mt-5 grid gap-4 xl:grid-cols-2">
             <div><h3 className="mb-2 text-sm font-bold">{ar ? "تفصيل المردودية حسب الصنف" : "Rendement par variété"}</h3><div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b"><th className="p-2 text-start">{ar ? "الصنف" : "Variété"}</th><th className="p-2 text-end">kg</th><th className="p-2 text-end">L</th><th className="p-2 text-end">%</th></tr></thead><tbody>{varietyRows.map(row=><tr key={row.name} className="border-b"><td className="p-2">{row.name}</td><td className="p-2 text-end">{fmtNum(row.olives)}</td><td className="p-2 text-end">{fmtNum(row.oil)}</td><td className="p-2 text-end">{row.yield == null ? "—" : fmtNum(row.yield)}</td></tr>)}</tbody></table></div></div>
             <div><h3 className="mb-2 text-sm font-bold">{ar ? "المصاريف حسب النوع" : "Dépenses par catégorie"}</h3><div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b"><th className="p-2 text-start">{ar ? "الوصف" : "Description"}</th><th className="p-2 text-end">{ar ? "المبلغ" : "Montant"}</th></tr></thead><tbody>{expenses.slice(0,20).map((row:any,index:number)=><tr key={row.id ?? index} className="border-b"><td className="p-2">{row.description || row.expense_type || "—"}</td><td className="p-2 text-end">{fmtMoney(Number(row.amount_tnd ?? row.amount ?? 0))} TND</td></tr>)}</tbody></table></div></div>
           </div>
-          <Button className="mt-4" onClick={() => window.print()}>{ar ? "طباعة التحليل" : "Imprimer l’analyse"}</Button>
+          <Button className="no-print mt-4" onClick={() => window.print()}>{ar ? "طباعة التحليل" : "Imprimer l’analyse"}</Button>
         </Panel>
       </TabsContent>
     </Tabs>
