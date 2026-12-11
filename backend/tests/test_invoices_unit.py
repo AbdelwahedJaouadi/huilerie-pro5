@@ -102,6 +102,37 @@ async def test_create_invoice_calculates_total_and_balance(fake_db):
 
 
 @pytest.mark.asyncio
+async def test_tva_is_snapshotted_and_used_for_invoice_balance(fake_db):
+    fake_db.settings.docs[0].update({"tva_enabled": True, "tva_rate": 19})
+
+    created = await invoice_routes.create_invoice(
+        {"load_id": "load-test-1", "paid_amount": 0.5, "payment_method": "CASH"},
+        {"username": "admin"},
+    )
+
+    assert created["subtotal_ht"] == 2.7
+    assert created["tva_enabled"] is True
+    assert created["tva_rate"] == 19
+    assert created["tva_amount"] == 0.513
+    assert created["total"] == 3.213
+    assert created["balance"] == 2.713
+
+    # Changing the global setting must not rewrite this invoice's tax rate.
+    fake_db.settings.docs[0]["tva_rate"] = 20
+    updated = await invoice_routes.update_invoice(
+        created["id"],
+        {"price_per_kg": 0.2, "paid_amount": 0.5},
+        {"username": "admin"},
+    )
+
+    assert updated["subtotal_ht"] == 3.0
+    assert updated["tva_rate"] == 19
+    assert updated["tva_amount"] == 0.57
+    assert updated["total"] == 3.57
+    assert updated["balance"] == 3.07
+
+
+@pytest.mark.asyncio
 async def test_duplicate_invoice_for_same_load_is_rejected(fake_db):
     await invoice_routes.create_invoice(
         {"load_id": "load-test-1", "paid_amount": 0},
