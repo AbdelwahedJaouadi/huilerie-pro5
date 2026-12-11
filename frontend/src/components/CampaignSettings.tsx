@@ -11,6 +11,7 @@ import { API_ORIGIN, apiGet, apiPost, apiPut } from "@/lib/api";
 import type { SeasonInfo, SeasonSet } from "@/lib/types";
 import { useI18n } from "@/lib/i18n";
 import MillInfoSettings from "@/components/MillInfoSettings";
+import LoginImageSettings from "@/components/LoginImageSettings";
 
 const AUTO = "__auto";
 
@@ -158,6 +159,10 @@ export default function CampaignSettings() {
             </Button>
           </div>
         </div>
+      </div>
+
+      <div className="lg:col-span-2">
+        <LoginImageSettings />
       </div>
     </div>
   );
