@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { Activity, AlertTriangle, Boxes, CalendarClock, ClipboardList, Factory, RefreshCw, ShoppingBasket, ShoppingCart, Wallet, type LucideIcon } from "lucide-react";
+import { Activity, AlertTriangle, Boxes, CalendarClock, CheckCircle2, ClipboardList, Factory, RefreshCw, ShoppingBasket, ShoppingCart, Sprout, TrendingUp, Users, Wallet, type LucideIcon } from "lucide-react";
+import { Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { apiGet } from "@/lib/api";
 import { fmtMoney, fmtNum, useI18n } from "@/lib/i18n";
 import { useMe } from "@/lib/useMe";
@@ -118,6 +119,12 @@ export default function ManagerDashboard() {
   const navigate = useNavigate();
   const isAdmin = me.data?.role === "admin";
   const stats = useQuery({ queryKey: ["manager-dashboard", "stats"], queryFn: () => apiGet<Stats>("/stats"), enabled: !!isAdmin, refetchInterval: 15_000 });
+  const now = new Date();
+  const tunisToday = tunisDateParts(now);
+  const todayIso = `${tunisToday.year}-${tunisToday.month}-${tunisToday.day}`;
+  const seasonStart = `${Number(tunisToday.month) >= 9 ? tunisToday.year : Number(tunisToday.year)-1}-09-01`;
+  const oliveLoads = useQuery<Row[]>({ queryKey:["manager-dashboard","olive-loads",seasonStart,todayIso], queryFn:()=>apiGet<Row[]>("/loads?season=all&limit=5000"), enabled:!!isAdmin, refetchInterval:30_000, retry:false });
+  const revenueReport = useQuery<{rows?:Row[];total?:{revenue?:number|string}}>({ queryKey:["manager-dashboard","revenue",seasonStart,todayIso], queryFn:()=>apiGet(`/reports/revenue?period=monthly&start=${seasonStart}&end=${todayIso}`), enabled:!!isAdmin, refetchInterval:30_000, retry:false });
   const accounting = useQuery({ queryKey: ["manager-dashboard", "accounting"], queryFn: () => apiGet<Overview>("/accounting/overview"), enabled: !!isAdmin, refetchInterval: 30_000, retry: false });
   const commercialProductionRuns = useQuery<Row[]>({
     queryKey: ["manager-dashboard", "commercial-production-runs"],
@@ -149,6 +156,30 @@ export default function ManagerDashboard() {
     const minutes = attendanceWorkedMinutes(record);
     if (minutes > 0) workedMinutesByWorker.set(record.worker_id, (workedMinutesByWorker.get(record.worker_id) ?? 0) + minutes);
   }
+  const activeLoads=(oliveLoads.data??[]).filter(load=>load.day>=seasonStart&&load.day<=todayIso&&load.status!=="cancelled");
+  const varietyTotals=(()=>{
+    const grouped=new Map<string,{name:string;olives:number;loads:number;yields:number[]}>();
+    for(const load of activeLoads){const name=String(load.variety??"").trim()||(ar?"غير محدد":"Non renseignée");const row=grouped.get(name)??{name,olives:0,loads:0,yields:[]};row.olives+=Number(load.olive_kg??0);row.loads++;const y=Number(load.yield_pct);if(Number.isFinite(y)&&y>0)row.yields.push(y);grouped.set(name,row);}
+    const total=[...grouped.values()].reduce((s,r)=>s+r.olives,0);
+    return [...grouped.values()].map(row=>({...row,yield:row.yields.length?row.yields.reduce((s,v)=>s+v,0)/row.yields.length:null,share:total?row.olives/total*100:0})).sort((a,b)=>b.olives-a.olives);
+  })();
+  const monthlyOliveRows=(()=>{
+    const grouped=new Map<string,{period:string;olives:number}>();
+    for(const load of activeLoads){const period=String(load.day??"").slice(0,7);if(!period)continue;const row=grouped.get(period)??{period,olives:0};row.olives+=Number(load.olive_kg??0);grouped.set(period,row);}
+    return [...grouped.values()].sort((a,b)=>a.period.localeCompare(b.period));
+  })();
+  const topOliveClients=(()=>{
+    const grouped=new Map<string,{name:string;olives:number;loads:number}>();
+    for(const load of activeLoads){const name=String(load.client_name??"").trim()||(ar?"عميل غير محدد":"Client non renseigné");const row=grouped.get(name)??{name,olives:0,loads:0};row.olives+=Number(load.olive_kg??0);row.loads++;grouped.set(name,row);}
+    return [...grouped.values()].sort((a,b)=>b.olives-a.olives).slice(0,5);
+  })();
+  const validYields=activeLoads.map(load=>Number(load.yield_pct)).filter(v=>Number.isFinite(v)&&v>0);
+  const averageYield=validYields.length?validYields.reduce((s,v)=>s+v,0)/validYields.length:null;
+  const lowYieldVarieties=varietyTotals.filter(row=>row.yield!=null&&averageYield!=null&&row.name!==(ar?"غير محدد":"Non renseignée")&&row.yield<averageYield*0.9);
+  const missingVarietyKg=activeLoads.filter(load=>!String(load.variety??"").trim()).reduce((s,load)=>s+Number(load.olive_kg??0),0);
+  const overdueLoads=activeLoads.filter(load=>["pending","pressing"].includes(String(load.status))&&load.day<todayIso&&(now.getTime()-new Date(load.day+"T12:00:00").getTime())>3*86400000);
+  const revenueRows=revenueReport.data?.rows??[];
+
 
   if (me.isPending) return <div className="p-6 text-stone-500">{ar ? "جارٍ التحقق من الصلاحيات…" : "Vérification des autorisations…"}</div>;
   if (!isAdmin) return <div className="rounded-2xl border border-red-200 bg-red-50 p-5 text-red-800">{ar ? "هذه اللوحة متاحة للمدير فقط." : "Ce tableau de bord est réservé à l’administrateur."}</div>;
@@ -309,6 +340,20 @@ export default function ManagerDashboard() {
       </div>
     </section>
 
+
+    <section className="space-y-4" data-testid="director-analytics">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-1"><div className="flex items-center gap-2"><TrendingUp className="size-5 text-sky-700"/><h2 className="text-base font-bold text-slate-800">{ar?"التحليل والإنتاج والمداخيل":"Analyse, production et recettes"}</h2></div><span className="text-xs text-slate-500">{ar?"الموسم الحالي":"Saison en cours"} · {seasonStart} – {todayIso}</span></div>
+      {(oliveLoads.isError||revenueReport.isError)&&<div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{ar?"تعذر تحميل بعض بيانات التحليل؛ لا تُعرض البيانات غير المتاحة كأنها صفر.":"Certaines données analytiques sont indisponibles ; elles ne sont pas assimilées à zéro."}</div>}
+      <div className="grid gap-4 xl:grid-cols-12">
+        <section className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm xl:col-span-4"><div className="flex items-center gap-2 border-b border-slate-100 bg-[#12385D] px-4 py-3 text-sm font-bold text-white"><TrendingUp className="size-4"/>{ar?"تطور المداخيل":"Évolution des recettes"}</div><div className="p-4">{revenueReport.isError?<p className="py-12 text-center text-sm text-amber-800">{ar?"تقرير المداخيل غير متاح.":"Rapport des recettes indisponible."}</p>:revenueRows.length?<div className="h-56" dir="ltr"><ResponsiveContainer width="100%" height="100%"><LineChart data={revenueRows}><CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0"/><XAxis dataKey="period" fontSize={10}/><YAxis fontSize={10}/><Tooltip formatter={(value)=>([`${fmtMoney(Number(value))} TND`,ar?"المداخيل":"Recettes"])}/><Line type="monotone" dataKey="revenue" stroke="#2563EB" strokeWidth={3} dot={{r:3}}/></LineChart></ResponsiveContainer></div>:<p className="py-12 text-center text-sm text-slate-500">{ar?"لا توجد مداخيل مسجلة في هذه الفترة.":"Aucune recette enregistrée sur cette période."}</p>}</div></section>
+        <section className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm xl:col-span-5"><div className="flex items-center gap-2 border-b border-slate-100 bg-[#12385D] px-4 py-3 text-sm font-bold text-white"><Factory className="size-4"/>{ar?"الإنتاج الشهري للزيتون":"Apports d’olives par mois"}</div><div className="p-4">{oliveLoads.isError?<p className="py-12 text-center text-sm text-amber-800">{ar?"بيانات الحمولات غير متاحة.":"Données des chargements indisponibles."}</p>:monthlyOliveRows.length?<div className="h-56" dir="ltr"><ResponsiveContainer width="100%" height="100%"><BarChart data={monthlyOliveRows}><CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0"/><XAxis dataKey="period" fontSize={10}/><YAxis fontSize={10}/><Tooltip formatter={(value)=>([`${fmtNum(Number(value))} kg`,ar?"الزيتون":"Olives"])}/><Bar dataKey="olives" name={ar?"الزيتون (kg)":"Olives (kg)"} fill="#16834A" radius={[5,5,0,0]}/></BarChart></ResponsiveContainer></div>:<p className="py-12 text-center text-sm text-slate-500">{ar?"لا توجد حمولات في الموسم الحالي.":"Aucun chargement sur la saison en cours."}</p>}</div></section>
+        <section className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm xl:col-span-3"><div className="flex items-center gap-2 border-b border-slate-100 bg-[#12385D] px-4 py-3 text-sm font-bold text-white"><Sprout className="size-4"/>{ar?"توزيع الأصناف":"Répartition par variété"}</div><div className="p-4">{oliveLoads.isError?<p className="py-12 text-center text-sm text-amber-800">{ar?"بيانات الحمولات غير متاحة.":"Données des chargements indisponibles."}</p>:varietyTotals.some(row=>row.olives>0)?<div className="h-56" dir="ltr"><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={varietyTotals.filter(row=>row.olives>0)} dataKey="olives" nameKey="name" innerRadius={48} outerRadius={78} paddingAngle={2}>{varietyTotals.filter(row=>row.olives>0).map((row,index)=><Cell key={row.name} fill={["#16834A","#2563EB","#D97706","#7C3AED","#0891B2","#BE123C","#64748B"][index%7]}/>)}</Pie><Tooltip formatter={(value)=>([`${fmtNum(Number(value))} kg`,ar?"الزيتون":"Olives"])}/><Legend wrapperStyle={{fontSize:"11px"}}/></PieChart></ResponsiveContainer></div>:<p className="py-12 text-center text-sm text-slate-500">{ar?"لا توجد كميات أصناف.":"Aucune quantité par variété."}</p>}</div></section>
+      </div>
+      <div className="grid gap-4 xl:grid-cols-12">
+        <section className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm xl:col-span-6"><div className="flex items-center gap-2 border-b border-slate-100 bg-[#12385D] px-4 py-3 text-sm font-bold text-white"><Users className="size-4"/>{ar?"أهم 5 حرفاء حسب كمية الزيتون":"Top 5 clients par volume d’olives"}</div><div className="p-4">{oliveLoads.isError?<p className="py-8 text-center text-sm text-amber-800">{ar?"بيانات الحمولات غير متاحة.":"Données des chargements indisponibles."}</p>:topOliveClients.length?<div className="overflow-x-auto"><table className="w-full text-sm"><thead className="text-slate-500"><tr><th className="pb-2 text-start">{ar?"الحريف":"Client"}</th><th className="pb-2 text-end">{ar?"الكمية (kg)":"Olives (kg)"}</th><th className="pb-2 text-end">{ar?"الحمولات":"Lots"}</th></tr></thead><tbody>{topOliveClients.map(row=><tr key={row.name} className="border-t border-slate-100"><td className="py-2 font-medium">{row.name}</td><td className="py-2 text-end tabular-nums">{fmtNum(row.olives)}</td><td className="py-2 text-end">{fmtNum(row.loads)}</td></tr>)}</tbody></table></div>:<p className="py-8 text-center text-sm text-slate-500">{ar?"لا توجد بيانات حرفاء.":"Aucune donnée client."}</p>}</div></section>
+        <section className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm xl:col-span-6"><div className="flex items-center gap-2 border-b border-slate-100 bg-[#12385D] px-4 py-3 text-sm font-bold text-white"><AlertTriangle className="size-4"/>{ar?"التحليلات والتوصيات":"Analyses & recommandations"}</div><div className="space-y-3 p-4 text-sm">{oliveLoads.isError?<p className="text-amber-800">{ar?"تعذر تحليل بيانات الموسم.":"Impossible d’analyser les données de la saison."}</p>:<>{lowYieldVarieties.slice(0,2).map(row=><div key={row.name} className="flex gap-2"><AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600"/><span>{ar?`مردودية صنف ${row.name} أقل من متوسط الموسم؛ راجع التحليل وظروف العصر.`:`Le rendement de ${row.name} est inférieur à la moyenne ; vérifier l’analyse et les conditions de trituration.`}</span></div>)}{missingVarietyKg>0&&<div className="flex gap-2"><AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600"/><span>{ar?`هناك ${fmtNum(missingVarietyKg)} kg دون تحديد الصنف.`:`${fmtNum(missingVarietyKg)} kg sans variété renseignée.`}</span></div>}{overdueLoads.length>0&&<div className="flex gap-2"><AlertTriangle className="mt-0.5 size-4 shrink-0 text-rose-600"/><span>{ar?`عدد الحمولات المتأخرة: ${fmtNum(overdueLoads.length)}.`:`Chargements en retard : ${fmtNum(overdueLoads.length)}.`}</span></div>}{!lowYieldVarieties.length&&!missingVarietyKg&&!overdueLoads.length&&<div className="flex gap-2"><CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600"/><span>{ar?"لا توجد تنبيهات وفق البيانات المتاحة.":"Aucune alerte détectée selon les données disponibles."}</span></div>}</>}</div></section>
+      </div>
+    </section>
     <section
       className="rounded-2xl border border-teal-200 bg-teal-50 p-4 shadow-sm md:col-span-3 cursor-pointer outline-none transition hover:shadow-md focus-visible:ring-2 focus-visible:ring-sky-500"
       role="link"
