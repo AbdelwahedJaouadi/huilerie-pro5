@@ -129,6 +129,7 @@ export default function FacturesCommun({ initialGsInvoiceId = "" }: { initialGsI
     error: "Certaines factures n’ont pas pu être chargées. Vérifiez la connexion et actualisez.",
   };
   const gsInvoiceForEdit = (gsInvoices.data ?? []).find((x: AnyRow) => String(x.id) === editingInvoiceId);
+  const gsInvoiceForSelected = (gsInvoices.data ?? []).find((x: AnyRow) => String(x.id) === selectedInvoiceId);
   const treasuryAccounts = treasuryAccountsQuery.data?.accounts ?? [];
   const activeTreasuryAccounts = treasuryAccounts.filter(account => account.active);
   const matchingTreasuryAccounts = activeTreasuryAccounts.filter(account => account.account_type === (paymentMethod === "CASH" ? "CASH" : "BANK"));
@@ -244,24 +245,43 @@ export default function FacturesCommun({ initialGsInvoiceId = "" }: { initialGsI
       <div className="mt-4 flex justify-end gap-2"><Button variant="outline" onClick={()=>setEditingInvoiceId("")}>{ar ? "إلغاء" : "Annuler"}</Button><Button disabled={addPayment.isPending || !paymentAmount.trim() || !paymentDate || gsInvoiceForEdit.version == null || treasuryAccountsQuery.isPending || treasuryAccountsQuery.isError || (treasuryAccounts.length>0 && !paymentTreasuryAccountId)} onClick={()=>addPayment.mutate()}><Save className="mr-2 size-4"/>{addPayment.isPending ? (ar ? "جار الحفظ…" : "Enregistrement…") : (ar ? "حفظ الدفعة" : "Enregistrer le paiement")}</Button></div>
     </section></div>}
 
-    {selectedInvoiceId && rows.find(row => row.source === "GS" && row.rawId === selectedInvoiceId) && (() => {
+    {selectedInvoiceId && rows.find(row => row.source === "GS" && row.rawId === selectedInvoiceId) && gsInvoiceForSelected && (() => {
       const invoice = rows.find(row => row.source === "GS" && row.rawId === selectedInvoiceId)!;
-      return <section className="rounded-2xl border border-emerald-200 bg-white p-4 shadow-sm">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+      const buyer = (buyersQuery.data ?? []).find((b: AnyRow) => b.id === gsInvoiceForSelected.buyer_id);
+      const subtotal = Number(gsInvoiceForSelected.subtotal_ht_dt ?? gsInvoiceForSelected.total_amount_dt ?? 0);
+      const tva = Number(gsInvoiceForSelected.tva_amount_dt ?? 0);
+      const total = Number(gsInvoiceForSelected.total_amount_dt ?? 0);
+      return <section className="gs-invoice-detail-print rounded-2xl border border-emerald-200 bg-white p-4 shadow-sm">
+        <div className="gs-invoice-detail-actions mb-3 flex flex-wrap items-center justify-between gap-2">
           <h3 className="font-bold text-emerald-900">{ar ? "تفاصيل الفاتورة" : "Détail de la facture"} · {invoice.number}</h3>
-          <span className="rounded-full bg-violet-100 px-3 py-1 text-sm font-semibold text-violet-800">{ar ? "بيع" : "Vente"}</span>
+          <div className="flex items-center gap-2">
+            <span className="rounded-full bg-violet-100 px-3 py-1 text-sm font-semibold text-violet-800">{ar ? "بيع" : "Vente"}</span>
+            <Button className="bg-emerald-600 text-white hover:bg-emerald-700" onClick={() => window.print()}><Printer className="mr-2 size-4"/>{ar ? "طباعة / حفظ PDF" : "Imprimer / PDF"}</Button>
+          </div>
         </div>
-        <div className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
-          <div><span className="text-stone-500">{labels.client}</span><p className="font-semibold">{invoice.client}</p></div>
-          <div><span className="text-stone-500">{labels.date}</span><p className="font-semibold">{fmtDate(invoice.date)}</p></div>
-          <div><span className="text-stone-500">{labels.load}</span><p className="font-semibold">{invoice.load}</p></div>
-          <div><span className="text-stone-500">{labels.quantity}</span><p className="font-semibold">{fmtNum(invoice.quantity)}</p></div>
-          <div><span className="text-stone-500">{labels.unit}</span><p className="font-semibold">{money(invoice.unitPrice)}</p></div>
-          <div><span className="text-stone-500">{labels.total}</span><p className="font-semibold">{money(invoice.total)}</p></div>
-          <div><span className="text-stone-500">{labels.paidCol}</span><p className="font-semibold text-emerald-700">{money(invoice.paid)}</p></div>
-          <div><span className="text-stone-500">{labels.balance}</span><p className="font-semibold text-rose-700">{money(invoice.balance)}</p></div>
-        </div>
+        <article dir={ar ? "rtl" : "ltr"} className="mx-auto max-w-3xl text-stone-900">
+          <header className="flex items-start justify-between gap-5 border-b border-stone-300 pb-5">
+            <div><h1 className="text-2xl font-bold">{gsInvoiceForSelected.mill_name || "Huilerie Oro Verde"}</h1><p>{gsInvoiceForSelected.mill_address || ""}</p><p>{gsInvoiceForSelected.mill_phone || ""}</p></div>
+            <div className="text-right"><p>{ar ? "التاريخ" : "Date"}</p><strong>{fmtDate(gsInvoiceForSelected.sale_date ?? gsInvoiceForSelected.created_at)}</strong></div>
+          </header>
+          <section className="my-5 flex items-start justify-between gap-6">
+            <div><h2 className="text-3xl font-bold">{ar ? "فاتورة" : "FACTURE"}</h2><strong>{gsInvoiceForSelected.document_number}</strong></div>
+            <div className="rounded-lg bg-stone-50 p-4"><p>{ar ? "الحريف" : "Facturé à"}</p><h3 className="text-lg font-bold">{buyer?.name ?? gsInvoiceForSelected.buyer_name ?? "—"}</h3><p>{buyer?.phone ?? ""}</p><p>{buyer?.address ?? ""}</p></div>
+          </section>
+          <table className="w-full border-collapse text-sm"><thead><tr className="border-y bg-blue-100"><th className="p-3 text-left">{ar ? "المنتج" : "Désignation"}</th><th className="p-3 text-right">{ar ? "الكمية" : "Quantité"}</th><th className="p-3 text-right">{ar ? "السعر للوحدة / لتر" : "Prix unitaire / L"}</th><th className="p-3 text-right">Total HT</th></tr></thead>
+            <tbody><tr><td className="p-3">{ar ? "زيت زيتون" : "Huile d’olive"}</td><td className="p-3 text-right">{fmtNum(Number(gsInvoiceForSelected.quantity_kg ?? 0))} L</td><td className="p-3 text-right">{money(Number(gsInvoiceForSelected.unit_price_dt ?? 0))}</td><td className="p-3 text-right">{money(subtotal)}</td></tr></tbody>
+          </table>
+          <div className="mt-8 space-y-3 rounded-xl border border-stone-300 p-4">
+            <div className="flex justify-between"><strong>Total HT</strong><strong>{money(subtotal)}</strong></div>
+            {gsInvoiceForSelected.tva_enabled === true && <div className="flex justify-between"><strong>TVA ({Number(gsInvoiceForSelected.tva_rate ?? 0)} %)</strong><strong>{money(tva)}</strong></div>}
+            <div className="flex justify-between border-t pt-3"><strong>{ar ? "المجموع TTC" : "Total TTC"}</strong><strong>{money(total)}</strong></div>
+            <div className="flex justify-between"><strong>{ar ? "المدفوع" : "Payé"}</strong><strong>{money(Number(gsInvoiceForSelected.paid_amount_dt ?? 0))}</strong></div>
+            <div className="flex justify-between border-t pt-3 text-lg"><strong>{ar ? "الرصيد المتبقي" : "Reste dû"}</strong><strong>{money(Number(gsInvoiceForSelected.outstanding_amount_dt ?? 0))}</strong></div>
+          </div>
+          <footer className="mt-16 border-t pt-4 text-center text-xs text-stone-500">{ar ? "شكراً على ثقتكم." : "Merci pour votre confiance."}</footer>
+        </article>
       </section>;
     })()}
+    <style>{`@page { size: A4 portrait; margin: 12mm; } @media print { body * { visibility: hidden !important; } .gs-invoice-detail-print, .gs-invoice-detail-print * { visibility: visible !important; } .gs-invoice-detail-print { position: absolute !important; inset: 0 !important; width: 100% !important; margin: 0 !important; padding: 0 !important; border: 0 !important; box-shadow: none !important; } .gs-invoice-detail-actions { display: none !important; } .gs-invoice-detail-print article { max-width: none !important; width: 100% !important; } }`}</style>
   </div>;
 }
