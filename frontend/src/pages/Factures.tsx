@@ -226,7 +226,6 @@ export default function Factures() {
           <div className="text-right text-sm"><p className="font-semibold text-stone-500">{t("invoice_number")}</p><p className="text-lg font-bold text-emerald-900">{selected.number}</p><p className="mt-1 text-stone-500">{t("invoice_date")}</p><strong>{formatInvoiceDate(selected.created_at, lang)}</strong><p className="mt-1 text-xs text-stone-500">Page 1</p></div>
         </header>
         <section dir="ltr" className="my-5 mb-6 flex items-start justify-between gap-6">
-          <div dir={lang === "ar" ? "rtl" : "ltr"} className={lang === "ar" ? "min-w-0 flex-1 text-right" : "min-w-0 flex-1 text-left"}>
           <div dir={lang === "ar" ? "rtl" : "ltr"} className="min-w-0 flex-1 rounded-lg bg-stone-50 p-4 text-right print:bg-white">
             <p className="text-sm text-stone-500">{t("invoice_bill_to")}</p>
             <h3 className="text-lg font-bold">{selected.client_name}</h3>
