@@ -261,28 +261,29 @@ export default function FacturesCommun({ initialGsInvoiceId = "" }: { initialGsI
           </div>
         </div>
         <article dir={ar ? "rtl" : "ltr"} className="mx-auto max-w-3xl text-stone-900">
-          <header className="flex items-start justify-between gap-5 border-b border-stone-300 pb-5">
-            <div><h1 className="text-2xl font-bold">{gsInvoiceForSelected.mill_name || "Huilerie Oro Verde"}</h1><p>{gsInvoiceForSelected.mill_address || ""}</p><p>{gsInvoiceForSelected.mill_phone || ""}</p></div>
-            <div className="text-right"><p>{ar ? "التاريخ" : "Date"}</p><strong>{fmtDate(gsInvoiceForSelected.sale_date ?? gsInvoiceForSelected.created_at)}</strong></div>
+          <header dir="ltr" className="grid grid-cols-[1fr_auto_1fr] items-start gap-4 border-b-2 border-emerald-800 pb-5">
+            <div className="min-w-0"><h1 className="text-xl font-extrabold tracking-wide text-emerald-900">{gsInvoiceForSelected.mill_name || "ORO VERDE"}</h1><p className="text-xs text-stone-600">{gsInvoiceForSelected.mill_address || ""}</p><p className="text-xs text-stone-600">{gsInvoiceForSelected.mill_phone || ""}</p></div>
+            <div className="pt-2 text-center"><h2 className="text-2xl font-extrabold tracking-widest text-emerald-950">{ar ? "فاتورة" : "FACTURE"}</h2></div>
+            <div className="text-right text-sm"><p className="font-semibold text-stone-500">{ar ? "رقم الفاتورة" : "N° facture"}</p><p className="text-lg font-bold text-emerald-900">{gsInvoiceForSelected.document_number}</p><p className="mt-1 text-stone-500">{ar ? "التاريخ" : "Date"}</p><strong>{fmtDate(gsInvoiceForSelected.sale_date ?? gsInvoiceForSelected.created_at)}</strong><p className="mt-1 text-xs text-stone-500">Page 1</p></div>
           </header>
           <section className="my-5 flex items-start justify-between gap-6">
-            <div><h2 className="text-3xl font-bold">{ar ? "فاتورة" : "FACTURE"}</h2><strong>{gsInvoiceForSelected.document_number}</strong></div>
+            <div></div>
             <div className="rounded-lg bg-stone-50 p-4"><p>{ar ? "الحريف" : "Facturé à"}</p><h3 className="text-lg font-bold">{buyer?.name ?? gsInvoiceForSelected.buyer_name ?? "—"}</h3><p>{buyer?.phone ?? ""}</p><p>{buyer?.address ?? ""}</p></div>
           </section>
-          <table className="w-full border-collapse text-sm"><thead><tr className="border-y bg-blue-100"><th className="p-3 text-left">{ar ? "المنتج" : "Désignation"}</th><th className="p-3 text-right">{ar ? "الكمية" : "Quantité"}</th><th className="p-3 text-right">{ar ? "السعر للوحدة / لتر" : "Prix unitaire / L"}</th><th className="p-3 text-right">Total HT</th></tr></thead>
+          <table className="w-full border-collapse text-sm"><thead className="print-table-header"><tr className="border-y border-emerald-300 bg-emerald-50 text-emerald-950"><th className="p-3 text-left">{ar ? "المنتج" : "Désignation"}</th><th className="p-3 text-right">{ar ? "الكمية" : "Quantité"}</th><th className="p-3 text-right">{ar ? "السعر للوحدة / لتر" : "Prix unitaire / L"}</th><th className="p-3 text-right">Total HT</th></tr></thead>
             <tbody><tr><td className="p-3">{ar ? "زيت زيتون" : "Huile d’olive"}</td><td className="p-3 text-right">{fmtNum(Number(gsInvoiceForSelected.quantity_kg ?? 0))} L</td><td className="p-3 text-right">{money(Number(gsInvoiceForSelected.unit_price_dt ?? 0))}</td><td className="p-3 text-right">{money(subtotal)}</td></tr></tbody>
           </table>
-          <div className="mt-8 space-y-3 rounded-xl border border-stone-300 p-4">
+          <div className="mt-8 space-y-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-950 print-color-adjust-exact">
             <div className="flex justify-between"><strong>Total HT</strong><strong>{money(subtotal)}</strong></div>
             {gsInvoiceForSelected.tva_enabled === true && <div className="flex justify-between"><strong>TVA ({Number(gsInvoiceForSelected.tva_rate ?? 0)} %)</strong><strong>{money(tva)}</strong></div>}
             <div className="flex justify-between border-t pt-3"><strong>{ar ? "المجموع TTC" : "Total TTC"}</strong><strong>{money(total)}</strong></div>
             <div className="flex justify-between"><strong>{ar ? "المدفوع" : "Payé"}</strong><strong>{money(Number(gsInvoiceForSelected.paid_amount_dt ?? 0))}</strong></div>
-            <div className="flex justify-between border-t pt-3 text-lg"><strong>{ar ? "الرصيد المتبقي" : "Reste dû"}</strong><strong>{money(Number(gsInvoiceForSelected.outstanding_amount_dt ?? 0))}</strong></div>
+            <div className="flex justify-between border-t border-emerald-300 pt-3 text-lg text-emerald-900"><strong>{ar ? "الرصيد المتبقي" : "Reste dû"}</strong><strong>{money(Number(gsInvoiceForSelected.outstanding_amount_dt ?? 0))}</strong></div>
           </div>
           <footer className="mt-16 border-t pt-4 text-center text-xs text-stone-500">{ar ? "شكراً على ثقتكم." : "Merci pour votre confiance."}</footer>
         </article>
       </section>;
     })()}
-    <style>{`@page { size: A4 portrait; margin: 12mm; } @media print { body * { visibility: hidden !important; } .gs-invoice-detail-print, .gs-invoice-detail-print * { visibility: visible !important; } .gs-invoice-detail-print { position: absolute !important; inset: 0 !important; width: 100% !important; margin: 0 !important; padding: 0 !important; border: 0 !important; box-shadow: none !important; } .gs-invoice-detail-actions { display: none !important; } .gs-invoice-detail-print article { max-width: none !important; width: 100% !important; } }`}</style>
+    <style>{`@page { size: A4 portrait; margin: 12mm; } @media print { body * { visibility: hidden !important; } .gs-invoice-detail-print, .gs-invoice-detail-print * { visibility: visible !important; } .gs-invoice-detail-print { position: absolute !important; inset: 0 !important; width: 100% !important; margin: 0 !important; padding: 0 !important; border: 0 !important; box-shadow: none !important; } .gs-invoice-detail-actions { display: none !important; } .gs-invoice-detail-print article { max-width: none !important; width: 100% !important; } .gs-invoice-detail-print thead { display: table-header-group !important; } .gs-invoice-detail-print tr { break-inside: avoid; } }`}</style>
   </div>;
 }
